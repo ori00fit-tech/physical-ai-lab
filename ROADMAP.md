@@ -13,6 +13,16 @@
 | 8 | أول ESP32 → MQTT (عبر WireGuard) | مشترك | ⬜ |
 | 9 | أول experiment موثق `VERIFIED` | أنت | ⬜ |
 
+## 🎯 V0.3 — Platform (Control Center)
+| # | المهمة | الحالة |
+|---|---|---|
+| 1 | Lab Node firmware (DHT11+PIR+OLED → MQTT) | `IMPLEMENTED` |
+| 2 | Server stack (Mosquitto+Postgres+ingest+Grafana) | `IMPLEMENTED` |
+| 3 | Phase 1: server على Mac/PS4 + Lab Node حقيقي | ⬜ |
+| 4 | Oracle VPS: `setup-oracle.sh` | ⬜ |
+| 5 | Phase 2: ESP32 → VPS عبر WireGuard | ⬜ |
+| 6 | أول dashboard فـ Grafana | ⬜ |
+
 > مستويات الحالة: [docs/STATUS.md](docs/STATUS.md)
 
 ---

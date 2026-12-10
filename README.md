@@ -21,6 +21,7 @@
 | `08-data-science/` | Pandas، Anomaly Detection | ⚪ موازي |
 | `09-dashboard/` | Web/PWA للهاتف و Mecool | ⚪ موازي |
 | `10-hardware-repair/` | Samsung R510، PCB | ⚪ موازي |
+| **`platform/`** | **Control Center:** Lab Node firmware + MQTT/DB/Grafana + Oracle VPS | 🟢 v0.3 |
 | `capstones/` | المشاريع الكبرى اللي كتجمع كلشي | ⚪ لاحقاً |
 | `shared/` | `pins.h` + `secrets.h.example` مشتركين | 🔧 |
 | `tools/` | `serial_logger.py`، `build_all.sh` | 🔧 |
