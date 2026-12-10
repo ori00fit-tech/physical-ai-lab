@@ -11,6 +11,9 @@
 
 ## تحديات
 - [ ] **Logic Analyzer:** CH0=SDA، CH1=SCL، decoder I2C فـ PulseView → شوف address 0x3C
-- [ ] سجّل CSV ساعة كاملة → `08-data-science/` (أول dataset!)
+- [ ] سجّل CSV ساعة كاملة (أول dataset!):
+  ```bash
+  python tools/serial_logger.py --port /dev/ttyUSB0 --name dht11 --minutes 60
+  ```
 - [ ] قارن DHT11 مع thermometer آخر: شحال الفرق؟
 - [ ] Min/Max على الشاشة

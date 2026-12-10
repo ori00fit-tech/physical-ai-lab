@@ -1,5 +1,7 @@
 # 🧪 PHYSICAL AI LAB
 
+![ESP32 Build](https://github.com/ori00fit-tech/physical-ai-lab/actions/workflows/esp32-build.yml/badge.svg)
+
 مختبر شخصي متعدد التخصصات: **Electronics → Embedded → Wireless → Linux/Cloud → AI → Security → Robotics**.
 
 > الهدف: نصمم جهاز، نبرمجه، نربطه بالشبكة، نأمّنه، ونحلل بياناته بـ AI ديالنا.
@@ -20,16 +22,19 @@
 | `09-dashboard/` | Web/PWA للهاتف و Mecool | ⚪ موازي |
 | `10-hardware-repair/` | Samsung R510، PCB | ⚪ موازي |
 | `capstones/` | المشاريع الكبرى اللي كتجمع كلشي | ⚪ لاحقاً |
+| `shared/` | `pins.h` + `secrets.h.example` مشتركين | 🔧 |
+| `tools/` | `serial_logger.py`، `build_all.sh` | 🔧 |
 | `docs/` | Templates، Inventory، Safety | 📘 |
 | `journal/` | يوميات المختبر | 📓 |
 
 ## 🚀 كيفاش نبدا؟
 
 1. اقرأ `SAFETY.md` (مرة وحدة، مهم).
-2. كمّل `INVENTORY.md` (الموديلات الدقيقة ديال ESP32).
-3. تبّع `ROADMAP.md` وعلّم ✅ على كل مرحلة كتسالي.
-4. كل تجربة = نسخة من `docs/templates/experiment.md`.
-5. كتب سطرين فـ `journal/` على كل جلسة.
+2. `pip install -r tools/requirements.txt` و `cp shared/include/secrets.h.example shared/include/secrets.h`
+3. كمّل `INVENTORY.md` (الموديلات الدقيقة ديال ESP32).
+4. تبّع `ROADMAP.md` وعلّم ✅ على كل مرحلة كتسالي.
+5. كل تجربة = نسخة من `docs/templates/experiment.md`.
+6. كتب سطرين فـ `journal/` على كل جلسة.
 
 ## 🛠️ الأدوات اللي خاصك
 
@@ -45,3 +50,5 @@
 - تجربة ما خدماتش؟ **كتبها حتى هي** فـ `results` — الفشل معلومة.
 - Commit message: `esp32: dht11+oled working` / `rf: cc1101 range test 10m`.
 - ما تحطش passwords ولا Wi-Fi credentials فالكود → `secrets.h` (موجود فـ `.gitignore`).
+- كل push كيـcompili مشاريع ESP32 أوتوماتيكياً (GitHub Actions). ❌ أحمر = صلح قبل ما تكمل.
+- Pins جديدة؟ زيدهم فـ `shared/include/pins.h` ماشي فالمشروع.

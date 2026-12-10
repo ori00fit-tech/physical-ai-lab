@@ -1,10 +1,11 @@
 // Project 03 — PIR Alarm (Interrupt-based)
 // كنستعملو interrupt بلاصة polling: ESP32 كيتنبه غير ملي كاين حركة.
 #include <Arduino.h>
+#include "pins.h"
 
-const int PIR_PIN    = 27;
-const int BUZZER_PIN = 26;
-const int LED_PIN    = 2;
+const int PIR_PIN    = PIN_PIR;
+const int BUZZER_PIN = PIN_BUZZER;
+const int LED_PIN    = PIN_LED_BUILTIN;
 const unsigned long ALARM_MS  = 3000;
 const unsigned long WARMUP_MS = 30000;   // PIR خاصو ~30s يستقر
 
@@ -17,7 +18,7 @@ void IRAM_ATTR onMotion() {   // ISR: قصيرة بزاف، غير flag
 }
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(SERIAL_BAUD);
   pinMode(PIR_PIN, INPUT);
   pinMode(BUZZER_PIN, OUTPUT);
   pinMode(LED_PIN, OUTPUT);

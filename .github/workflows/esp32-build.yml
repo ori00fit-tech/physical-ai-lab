@@ -1,0 +1,47 @@
+name: ESP32 Build
+
+on:
+  push:
+    paths:
+      - "**/platformio.ini"
+      - "**/*.cpp"
+      - "**/*.h"
+      - ".github/workflows/esp32-build.yml"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.find.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        run: |
+          list=$(find . -name platformio.ini -not -path '*/.pio/*' -printf '%h\n' | sort | jq -R . | jq -sc .)
+          echo "projects=$list" >> "$GITHUB_OUTPUT"
+          echo "Found: $list"
+
+  build:
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.discover.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('**/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install platformio
+      - name: Build ${{ matrix.project }}
+        run: pio run -d "${{ matrix.project }}"

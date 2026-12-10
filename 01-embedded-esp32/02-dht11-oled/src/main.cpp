@@ -5,12 +5,13 @@
 #include <DHT.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include "pins.h"
 
-#define DHT_PIN   4
+#define DHT_PIN   PIN_DHT
 #define DHT_TYPE  DHT11
 #define OLED_W    128
 #define OLED_H    64
-#define OLED_ADDR 0x3C   // إلا ما خدمش جرّب 0x3D
+#define OLED_ADDR OLED_I2C_ADDR
 
 DHT dht(DHT_PIN, DHT_TYPE);
 Adafruit_SSD1306 oled(OLED_W, OLED_H, &Wire, -1);
@@ -19,9 +20,9 @@ const unsigned long READ_EVERY_MS = 2000;  // DHT11 ما كيقبلش أسرع �
 unsigned long lastRead = 0;
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(SERIAL_BAUD);
   dht.begin();
-  Wire.begin(21, 22);
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   if (!oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
     Serial.println("ERR: OLED not found — check wiring/address");
   }

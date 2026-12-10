@@ -1,0 +1,31 @@
+// pins.h — Pin map مشترك لكل مشاريع المختبر (ESP32 DevKit 30-pin)
+// بدّل هنا مرة وحدة، وكل المشاريع كتاخد التغيير.
+#pragma once
+
+// ---- Onboard
+#define PIN_LED_BUILTIN   2
+
+// ---- I2C (OLED, sensors)
+#define PIN_I2C_SDA       21
+#define PIN_I2C_SCL       22
+#define OLED_I2C_ADDR     0x3C   // جرّب 0x3D إلا ما خدمش
+
+// ---- SPI (RC522, NRF24, CC1101)
+#define PIN_SPI_MOSI      23
+#define PIN_SPI_MISO      19
+#define PIN_SPI_SCK       18
+#define PIN_SPI_SS        5
+
+// ---- Sensors
+#define PIN_DHT           4
+#define PIN_PIR           27
+#define PIN_HCSR04_TRIG   25
+#define PIN_HCSR04_ECHO   34     // input-only pin ⚠️ ECHO = 5V → خاص voltage divider
+
+// ---- Outputs
+#define PIN_BUZZER        26
+#define PIN_SERVO         13
+#define PIN_RELAY         32
+
+// ---- Serial
+#define SERIAL_BAUD       115200

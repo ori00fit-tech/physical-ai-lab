@@ -1,12 +1,13 @@
 // Project 01 — Blink
 // الهدف: نتأكد بلي toolchain + board + USB خدامين.
 #include <Arduino.h>
+#include "pins.h"
 
-const int LED_PIN = 2;      // LED مدمج فأغلب ESP32 DevKit
+const int LED_PIN = PIN_LED_BUILTIN;
 const int DELAY_MS = 500;
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(SERIAL_BAUD);
   pinMode(LED_PIN, OUTPUT);
   Serial.println("PHYSICAL AI LAB — blink start");
 }
