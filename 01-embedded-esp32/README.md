@@ -7,11 +7,11 @@ Framework: **Arduino على PlatformIO** (من بعد ESP-IDF).
 | `01-blink` | GPIO output، Serial | `IMPLEMENTED` |
 | `02-dht11-oled` | I2C، sensor، display | `IMPLEMENTED` |
 | `03-pir-alarm` | Interrupts، debounce | `IMPLEMENTED` |
-| `04-pwm-fade` | PWM (LEDC) | `PLANNED` |
-| `05-hcsr04-distance` | Timing، pulseIn | `PLANNED` |
+| `04-pwm-fade` | PWM (LEDC)، gamma | `IMPLEMENTED` |
+| `05-hcsr04-distance` | Timing، pulseIn، voltage divider، median | `IMPLEMENTED` |
 | `06-rfid-rc522` | SPI | `PLANNED` |
 | `07-freertos-tasks` | Tasks، Queues | `PLANNED` |
-| `08-wifi-mqtt` | Wi-Fi، MQTT | `PLANNED` · الشهر 3 |
+| `08-wifi-mqtt` | Wi-Fi، MQTT → شوف `platform/firmware/lab-node` | `IMPLEMENTED` |
 | `09-ota` | OTA updates | `PLANNED` |
 
 ## تشغيل أي مشروع

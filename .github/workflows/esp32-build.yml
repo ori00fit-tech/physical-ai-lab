@@ -84,6 +84,8 @@ jobs:
         run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f platform/server/db/init/01-schema.sql
       - run: python -m pytest -q platform/server/ingest
       - run: python -m pytest -q platform/server/api
+      - run: pip install -r 08-data-science/01-first-dataset/requirements.txt
+      - run: python -m pytest -q 08-data-science/01-first-dataset
 
   server-lint:
     runs-on: ubuntu-latest
