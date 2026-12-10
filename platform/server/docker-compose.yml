@@ -1,0 +1,65 @@
+# PHYSICAL AI LAB — server stack v0.3
+# كيخدم على Oracle VPS (ARM64) ولا Mac ولا PS4 بنفس الملف.
+# أول مرة: ./init.sh  ثم  docker compose up -d --build
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      # Default 127.0.0.1. فالدار (Phase 1): MQTT_BIND=<LAN-IP> فـ .env
+      # ⚠️ عمرك ما تديرو 0.0.0.0 على VPS — Docker كيدوز الـ firewall.
+      - "${MQTT_BIND:-127.0.0.1}:1883:1883"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - mosquitto-data:/mosquitto/data
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lab
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./init.sh first}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:?run ./init.sh first}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
+      interval: 5s
+      retries: 10
+    # بلا ports: DB ما كيبانش برا Docker أصلاً
+
+  ingest:
+    build: ./ingest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_USER: ingest
+      MQTT_PASSWORD: ${MQTT_INGEST_PASSWORD:?run ./init.sh first}
+      DATABASE_URL: postgresql://lab:${POSTGRES_PASSWORD}@db:5432/lab
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    restart: unless-stopped
+    depends_on: [db]
+    ports:
+      - "127.0.0.1:3000:3000"   # الوصول: ssh -L 3000:127.0.0.1:3000 ubuntu@<VPS>
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run ./init.sh first}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+
+volumes:
+  mosquitto-data:
+  db-data:
+  grafana-data:

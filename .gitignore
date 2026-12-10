@@ -10,3 +10,6 @@ data/raw/
 **/mosquitto/config/passwd
 **/mosquitto/data/
 **/mosquitto/log/
+.env
+__pycache__/
+.pytest_cache/

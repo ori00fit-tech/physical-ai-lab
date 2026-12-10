@@ -6,6 +6,7 @@ on:
       - "**/platformio.ini"
       - "**/*.cpp"
       - "**/*.h"
+      - "**/*.py"
       - ".github/workflows/esp32-build.yml"
   pull_request:
   workflow_dispatch:
@@ -45,3 +46,13 @@ jobs:
       - run: pip install platformio
       - name: Build ${{ matrix.project }}
         run: pio run -d "${{ matrix.project }}"
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r platform/server/ingest/requirements.txt pytest
+      - run: python -m pytest -q platform/server/ingest

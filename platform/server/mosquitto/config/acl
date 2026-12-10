@@ -1,0 +1,7 @@
+# ingest كيقرا كلشي
+user ingest
+topic read lab/#
+
+# كل جهاز (username = DEVICE_ID) يقدر يكتب غير فـ lab/<username>/...
+# يعني جهاز مخترق ما يقدرش يزور بيانات جهاز آخر.
+pattern write lab/%u/#
