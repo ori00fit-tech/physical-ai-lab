@@ -1,0 +1,9 @@
+{
+  "name": "PHYSICAL AI LAB",
+  "short_name": "Lab",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101010",
+  "theme_color": "#191919",
+  "icons": []
+}

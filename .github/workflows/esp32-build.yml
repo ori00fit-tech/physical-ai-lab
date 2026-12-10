@@ -7,6 +7,13 @@ on:
       - "**/*.cpp"
       - "**/*.h"
       - "**/*.py"
+      - "**/*.sh"
+      - "**/*.sql"
+      - "**/*.yml"
+      - "**/*.json"
+      - "**/*.html"
+      - "**/Dockerfile"
+      - "**/requirements.txt"
       - ".github/workflows/esp32-build.yml"
   pull_request:
   workflow_dispatch:
@@ -45,14 +52,54 @@ jobs:
           python-version: "3.11"
       - run: pip install platformio
       - name: Build ${{ matrix.project }}
-        run: pio run -d "${{ matrix.project }}"
+        run: |
+          pio run -d "${{ matrix.project }}"
+          # envs ديال CI (مثلاً ci-wireguard) ما كيكونوش فـ default_envs
+          for e in $(sed -n 's/^\[env:\(ci-[^]]*\)\].*/\1/p' "${{ matrix.project }}/platformio.ini"); do
+            pio run -d "${{ matrix.project }}" -e "$e"
+          done
 
   python-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: labtest
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lab -d labtest"
+          --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://lab:ci-only@localhost:5432/labtest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r platform/server/ingest/requirements.txt pytest
+      - run: pip install -r platform/server/ingest/requirements.txt -r platform/server/api/requirements.txt pytest httpx
+      - name: Load schema
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f platform/server/db/init/01-schema.sql
       - run: python -m pytest -q platform/server/ingest
+      - run: python -m pytest -q platform/server/api
+
+  server-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          find . -name '*.sh' -not -path './.git/*' -not -path '*/.pio/*' -print0 | xargs -0 shellcheck
+      - name: docker compose config
+        working-directory: platform/server
+        run: |
+          printf '%s\n' POSTGRES_PASSWORD=x GRAFANA_DB_PASSWORD=x GRAFANA_ADMIN_PASSWORD=x \
+            MQTT_INGEST_PASSWORD=x API_DB_PASSWORD=x API_TOKEN=x > .env
+          docker compose config --quiet
+      - name: Grafana dashboards = JSON صحيح
+        run: for f in platform/server/grafana/dashboards/*.json; do python3 -m json.tool "$f" > /dev/null; done
+      - name: Docker images build
+        working-directory: platform/server
+        run: docker compose build ingest api

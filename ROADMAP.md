@@ -21,7 +21,21 @@
 | 3 | Phase 1: server على Mac/PS4 + Lab Node حقيقي | ⬜ |
 | 4 | Oracle VPS: `setup-oracle.sh` | ⬜ |
 | 5 | Phase 2: ESP32 → VPS عبر WireGuard | ⬜ |
-| 6 | أول dashboard فـ Grafana | ⬜ |
+| 6 | أول dashboard فـ Grafana | `IMPLEMENTED` (provisioned: Lab Overview) |
+
+## 🎯 V0.4 — Hardening + API + VPN
+| # | المهمة | الحالة |
+|---|---|---|
+| 1 | `ingest` ما كيطيحش بـ payload خايب (NaN، أرقام كبار، `\u0000`) | `IMPLEMENTED` (tests + Docker) |
+| 2 | Firmware: queue ديال motion events + `millis()` overflow | `IMPLEMENTED` (CI) |
+| 3 | API read-only (FastAPI) + dashboard للهاتف (PWA) | `IMPLEMENTED` (tests + Docker) |
+| 4 | Anomaly detection (z-score) فـ API | `IMPLEMENTED` |
+| 5 | `backup.sh` + restore | `IMPLEMENTED` (Docker) |
+| 6 | WireGuard: `vps/wireguard.sh` + firmware env | `IMPLEMENTED` (CI) — ⬜ على VPS حقيقي |
+| 7 | CI: Postgres tests + shellcheck + compose + Docker build | `IMPLEMENTED` |
+| 8 | Stack القديم `03-linux-cloud/mqtt-stack` → `platform/server` | ✅ |
+
+> ⬜ اللي باقي كيحتاج **hardware حقيقي** (أنت): V0.2 #1–5، #7–9 و V0.3 #3–5.
 
 > مستويات الحالة: [docs/STATUS.md](docs/STATUS.md)
 
@@ -52,14 +66,14 @@
 - [ ] Oracle VPS: SSH keys، UFW، updates
 - [ ] Docker + Docker Compose
 - [ ] Mosquitto (MQTT) → `03-linux-cloud/mqtt-stack`
-- [ ] PostgreSQL + FastAPI
+- [x] PostgreSQL + FastAPI → `platform/server/{db,api}`
 - [ ] ESP32 → MQTT → DB
 - **🎯 النتيجة:** منصة IoT متصلة
 
 ## الشهر 4 — AI & ML
 - [ ] Ollama (نقيس واش PS4 يقدر)
 - [ ] Pandas على بيانات الحساسات
-- [ ] Anomaly detection بسيط
+- [x] Anomaly detection بسيط → `GET /api/anomalies` (z-score)
 - [ ] RAG على توثيق المختبر
 - **🎯 النتيجة:** Hybrid AI
 
@@ -73,6 +87,6 @@
 ## الشهر 6 — Robotics & Integration
 - [ ] Servo pan-tilt
 - [ ] Stepper + ULN2003
-- [ ] Dashboard (هاتف + Mecool)
+- [x] Dashboard (هاتف + Mecool) → `http://<server>:8000` (PWA) — ⬜ kiosk على Mecool
 - [ ] Capstone 01: Physical AI Control Center
 - **🎯 النتيجة:** مختبر متكامل

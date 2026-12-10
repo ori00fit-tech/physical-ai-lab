@@ -1,30 +1,26 @@
-# MQTT Stack
+# MQTT Stack → تنقل لـ `platform/server/`
 
-**الحالة:** `IMPLEMENTED` (config موجود، ما تجربش على VPS)
+هاد الـ stack القديم (Mosquitto بوحدو، بلا ACL) تمسح فـ v0.4.
+**دابا كلشي فـ [`platform/server/`](../../platform/server/)**: Mosquitto + ACL لكل جهاز + PostgreSQL + ingest + API + Grafana.
 
-## أول تشغيل
+## علاش؟
+| القديم (`mqtt-stack`) | الجديد (`platform/server`) |
+|---|---|
+| user واحد `lab` لكل الأجهزة | user لكل جهاز (`add-device.sh`) |
+| بلا ACL: أي جهاز يكتب فأي topic | ACL: جهاز يكتب غير فـ `lab/<id>/#` |
+| البيانات ما كتتسجلش | `ingest` → PostgreSQL → Grafana / API |
+
+## Test (نفس الأوامر، فـ `platform/server`)
 ```bash
-cd 03-linux-cloud/mqtt-stack
-./init.sh lab          # كيصاوب passwd (مرة وحدة)
-docker compose up -d
-docker compose logs -f
+cd platform/server && ./init.sh && ./add-device.sh test-node && docker compose up -d --build
+docker compose exec mosquitto mosquitto_pub -u test-node -P <pass> -t lab/test-node/telemetry -m '{"temp_c":22.5}'
 ```
 
-## Test (من نفس الجهاز)
-```bash
-mosquitto_sub -h 127.0.0.1 -u lab -P <pass> -t 'lab/#' -v
-mosquitto_pub -h 127.0.0.1 -u lab -P <pass> -t lab/test -m hello
-```
-
-## الوصول من ESP32
+## الوصول من ESP32 (ما تبدلش)
 | الخيار | الأمان | متى |
 |---|---|---|
-| `127.0.0.1:1883` (default) | 🟢 | Tests على نفس الجهاز |
-| `<LAN-IP>:1883:1883` | 🟡 | Broker على PS4 فالدار |
-| WireGuard → `10.x.x.x:1883` | 🟢 | Oracle VPS ← ESP32 |
-| `1883:1883` (مفتوح) | 🔴 | **أبداً** على VPS |
-| TLS `8883` | 🟢 | الشهر 5 |
-
-## ⚠️ Docker + UFW
-Docker كيكتب قواعد iptables ديالو، يعني port منشور كيدوز UFW.
-Oracle كيزيد Security List ديالو، ولكن ما نعتمدوش عليه بوحدو.
+| `127.0.0.1` (default) | 🟢 | Tests على نفس الجهاز |
+| `MQTT_BIND=<LAN-IP>` | 🟡 | Server فالدار (Phase 1) |
+| WireGuard → `10.13.13.1` | 🟢 | Oracle VPS (Phase 2) — `platform/server/vps/wireguard.sh` |
+| `0.0.0.0` / `1883:1883` | 🔴 | **أبداً** على VPS — Docker كيدوز UFW/iptables |
+| TLS `8883` | 🟢 | Phase 3 |

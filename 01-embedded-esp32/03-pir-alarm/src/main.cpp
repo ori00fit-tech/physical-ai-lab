@@ -10,7 +10,8 @@ const unsigned long ALARM_MS  = 3000;
 const unsigned long WARMUP_MS = 30000;   // PIR خاصو ~30s يستقر
 
 volatile bool motionFlag = false;
-unsigned long alarmUntil = 0;
+unsigned long alarmAt = 0;
+bool alarmOn = false;
 unsigned long eventCount = 0;
 
 void IRAM_ATTR onMotion() {   // ISR: قصيرة بزاف، غير flag
@@ -33,11 +34,14 @@ void loop() {
   if (motionFlag) {
     motionFlag = false;
     eventCount++;
-    alarmUntil = millis() + ALARM_MS;
+    alarmAt = millis();
+    alarmOn = true;
     Serial.printf("MOTION #%lu at %lu ms\n", eventCount, millis());
   }
 
-  bool active = millis() < alarmUntil;
+  // millis() - start: صحيح حتى بعد overflow (~49 يوم)
+  if (alarmOn && millis() - alarmAt >= ALARM_MS) alarmOn = false;
+  bool active = alarmOn;
   digitalWrite(LED_PIN, active);
   digitalWrite(BUZZER_PIN, active && ((millis() / 200) % 2));  // beep متقطع
 }

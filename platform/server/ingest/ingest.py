@@ -4,10 +4,14 @@ Topics:
     lab/<device>/telemetry  JSON {metric: number, ...}  → telemetry (narrow rows)
     lab/<device>/event      JSON {"type": ..., ...}      → events (jsonb)
     lab/<device>/status     "online" | "offline"         → devices
+
+قاعدة ذهبية: حتى payload (مهما كان خايب) ما يقدرش يطيّح الخدمة.
 """
 import json
 import logging
+import math
 import os
+import re
 import time
 
 import paho.mqtt.client as mqtt
@@ -20,14 +24,53 @@ MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 MQTT_USER = os.environ.get("MQTT_USER", "ingest")
 MQTT_PASSWORD = os.environ.get("MQTT_PASSWORD", "")
 
+MAX_PAYLOAD = 4096          # bytes — ESP32 كيصيفط < 512
+MAX_METRICS = 32            # metrics فـ message وحدة
+NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")   # device / metric / event type
+
 
 # ---------------------------------------------------------------- parsing
+def _finite_float(v):
+    """Number → float محدود، ولا None (bool, str, NaN, Inf, int كبير بزاف)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except (OverflowError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _clean(obj):
+    """كيحيد \\u0000 (Postgres JSONB ما كيقبلوش) و NaN/Inf (ماشي JSON صحيح)."""
+    if isinstance(obj, str):
+        return obj.replace("\x00", "")
+    if isinstance(obj, dict):
+        return {_clean(str(k)): _clean(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_clean(v) for v in obj]
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return None
+    return obj
+
+
 def parse(topic: str, payload: bytes):
-    """Return a list of (kind, data) tuples. Pure function → easy to test."""
+    """Return a list of (kind, data) tuples. Pure function → easy to test.
+    ما كترمي حتى exception: input خايب = []."""
+    try:
+        return _parse(topic, payload)
+    except Exception:   # noqa: BLE001 — آخر حاجز
+        log.exception("parse failed for %s", topic)
+        return []
+
+
+def _parse(topic: str, payload: bytes):
     parts = topic.split("/")
-    if len(parts) != 3 or parts[0] != "lab" or not parts[1]:
+    if len(parts) != 3 or parts[0] != "lab" or not NAME_RE.match(parts[1]):
         return []
     _, device, kind = parts
+    if len(payload) > MAX_PAYLOAD:
+        return []
     text = payload.decode("utf-8", errors="replace").strip()
 
     if kind == "status":
@@ -37,21 +80,23 @@ def parse(topic: str, payload: bytes):
 
     try:
         obj = json.loads(text)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         return []
     if not isinstance(obj, dict):
         return []
 
     if kind == "telemetry":
-        return [
-            ("telemetry", {"device": device, "metric": k, "value": float(v)})
-            for k, v in obj.items()
-            if isinstance(v, (int, float)) and not isinstance(v, bool)
-        ]
+        rows = []
+        for k, v in obj.items():
+            f = _finite_float(v)
+            if f is not None and NAME_RE.match(k):
+                rows.append(("telemetry", {"device": device, "metric": k, "value": f}))
+        return rows[:MAX_METRICS]
     if kind == "event":
-        return [("event", {"device": device,
-                           "type": str(obj.get("type", "unknown")),
-                           "data": obj})]
+        etype = str(obj.get("type", "unknown"))
+        if not NAME_RE.match(etype):
+            etype = "unknown"
+        return [("event", {"device": device, "type": etype, "data": _clean(obj)})]
     return []
 
 
@@ -70,6 +115,7 @@ class Store:
     def __init__(self, url: str):
         self.url = url
         self.conn = None
+        self.dropped = 0
 
     def _connect(self):
         while True:
@@ -81,28 +127,51 @@ class Store:
                 log.warning("DB not ready (%s) — retry in 3s", e)
                 time.sleep(3)
 
-    def write(self, rows):
+    def write(self, rows) -> bool:
+        """True = تسجلو. False = تخلاو (مسجل فـ log)."""
         if not rows:
-            return
+            return True
         for attempt in (1, 2):
             try:
                 if self.conn is None or self.conn.closed:
                     self._connect()
-                with self.conn.cursor() as cur:
+                # transaction وحدة: يا كلشي يا والو
+                with self.conn.transaction(), self.conn.cursor() as cur:
                     for kind, data in rows:
                         params = dict(data)
                         if kind == "event":
-                            params["data"] = json.dumps(data["data"])
+                            params["data"] = json.dumps(data["data"], allow_nan=False)
                         cur.execute(SQL[kind], params)
                     if rows[0][0] in ("telemetry", "event"):
                         cur.execute(SQL["seen"], {"device": rows[0][1]["device"]})
-                return
+                return True
             except psycopg.OperationalError as e:
                 log.warning("DB write failed (%s), attempt %d", e, attempt)
                 self.conn = None
+            except (psycopg.Error, ValueError, TypeError) as e:
+                # DataError, IntegrityError… = البيانات نفسها خايبة → ما نعاودوش
+                log.error("rejected %d rows from %s: %s",
+                          len(rows), rows[0][1].get("device"), e)
+                break
+        self.dropped += len(rows)
+        log.error("DROPPED %d rows (total dropped: %d)", len(rows), self.dropped)
+        return False
 
 
 # ---------------------------------------------------------------- mqtt
+def handle(store: Store, topic: str, payload: bytes):
+    """on_message logic — ما كترمي حتى exception (paho كيطيح بيها)."""
+    try:
+        rows = parse(topic, payload)
+        if rows:
+            store.write(rows)
+            log.debug("%s → %d rows", topic, len(rows))
+        else:
+            log.info("ignored %s", topic)
+    except Exception:   # noqa: BLE001
+        log.exception("unexpected error on %s", topic)
+
+
 def main():
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(message)s")
@@ -114,19 +183,15 @@ def main():
         client.subscribe("lab/#", qos=1)
 
     def on_message(client, userdata, msg):
-        rows = parse(msg.topic, msg.payload)
-        if rows:
-            store.write(rows)
-            log.debug("%s → %d rows", msg.topic, len(rows))
-        else:
-            log.info("ignored %s", msg.topic)
+        handle(store, msg.topic, msg.payload)
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="lab-ingest")
     client.username_pw_set(MQTT_USER, MQTT_PASSWORD)
     client.on_connect = on_connect
     client.on_message = on_message
     client.reconnect_delay_set(1, 30)
-    client.connect(MQTT_HOST, MQTT_PORT, keepalive=30)
+    # connect_async: إلا broker مازال ما طلعش، loop_forever كيعاود بوحدو
+    client.connect_async(MQTT_HOST, MQTT_PORT, keepalive=30)
     client.loop_forever(retry_first_connection=True)
 
 

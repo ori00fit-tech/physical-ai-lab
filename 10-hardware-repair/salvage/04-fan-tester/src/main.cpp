@@ -12,6 +12,7 @@
 #include "pins.h"
 
 // ---- wiring (شوف README)
+// ⚠️ GPIO16/17 = PSRAM فـ ESP32-WROVER. إلا عندك WROVER → بدّلهم لـ 33 و 14.
 const int FAN_PWM_PIN  = 16;   // → base ديال NPN عبر 1kΩ
 const int FAN_TACH_PIN = 17;   // ← tach + pull-up 10kΩ لـ 3V3
 const bool PWM_INVERTED = true; // NPN كيقلب الإشارة

@@ -7,7 +7,7 @@
 | 01 | أول dataset: CSV ديال DHT11 | ⬜ |
 | 02 | Pandas + Matplotlib | ⬜ |
 | 03 | Time-series analysis | ⬜ |
-| 04 | Anomaly detection | ⬜ |
+| 04 | Anomaly detection → `GET /api/anomalies` (z-score) | `IMPLEMENTED` |
 | 05 | Temperature forecasting | ⬜ |
 | 06 | Wireless reliability prediction | ⬜ |
 

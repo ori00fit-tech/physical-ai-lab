@@ -15,10 +15,22 @@ POSTGRES_PASSWORD=$(rand)
 GRAFANA_DB_PASSWORD=$(rand)
 GRAFANA_ADMIN_PASSWORD=$(rand)
 MQTT_INGEST_PASSWORD=$(rand)
+API_DB_PASSWORD=$(rand)
+API_TOKEN=$(rand)
 MQTT_BIND=127.0.0.1
+API_BIND=127.0.0.1
 EOF
   echo "✅ .env تصاوب (chmod 600, ما كيطلعش لـ Git)"
 fi
+
+# Upgrade من v0.3: كنزيدو المتغيرات الجداد بلا ما نمسو القدام
+for var in API_DB_PASSWORD API_TOKEN; do
+  if ! grep -q "^$var=" .env; then
+    echo "$var=$(rand)" >> .env
+    echo "➕ $var تزاد لـ .env — شوف platform/README.md → Upgrade v0.3 → v0.4"
+  fi
+done
+grep -q '^API_BIND=' .env || echo "API_BIND=127.0.0.1" >> .env
 
 # shellcheck disable=SC1091
 . ./.env
@@ -36,3 +48,4 @@ echo "التالي:"
 echo "  ./add-device.sh esp32-node-1"
 echo "  docker compose up -d --build"
 echo "  Grafana admin password: grep GRAFANA_ADMIN .env"
+echo "  Dashboard:              http://127.0.0.1:8000  (token: grep API_TOKEN .env)"
