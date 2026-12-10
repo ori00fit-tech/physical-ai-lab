@@ -4,7 +4,9 @@ services:
     container_name: lab-mqtt
     restart: unless-stopped
     ports:
-      - "1883:1883"
+      # ⚠️ Docker كيدوز UFW: "1883:1883" كيحل الـ port للإنترنت حتى إلا UFW مسدود.
+      # Default: localhost فقط. للوصول من ESP32 → WireGuard أو IP ديال LAN (شوف README).
+      - "127.0.0.1:1883:1883"
     volumes:
       - ./mosquitto/config:/mosquitto/config
       - ./mosquitto/data:/mosquitto/data

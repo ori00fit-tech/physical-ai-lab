@@ -1,5 +1,22 @@
 # 🗺️ Roadmap — 6 أشهر
 
+## 🎯 V0.2 — Hardware Verified Foundation (دابا)
+| # | المهمة | شكون | الحالة |
+|---|---|---|---|
+| 1 | كمّل `INVENTORY.md` (موديل ESP32، تردد CC1101، OLED address) | أنت | ⬜ |
+| 2 | أكّد `shared/include/pins.h` مع الـ board الحقيقي | أنت | ⬜ |
+| 3 | Blink على board حقيقي → `TESTED` | أنت | ⬜ |
+| 4 | DHT11 + OLED → `TESTED` + أول CSV | أنت | ⬜ |
+| 5 | Logic Analyzer: I2C decode ديال OLED | أنت | ⬜ |
+| 6 | MQTT: passwd init + port مقيد | ✅ PR v0.2 | ✅ |
+| 7 | Oracle VPS: SSH keys + UFW + Docker | أنت | ⬜ |
+| 8 | أول ESP32 → MQTT (عبر WireGuard) | مشترك | ⬜ |
+| 9 | أول experiment موثق `VERIFIED` | أنت | ⬜ |
+
+> مستويات الحالة: [docs/STATUS.md](docs/STATUS.md)
+
+---
+
 > المدة مقترحة. ما تدوزش للمرحلة الجاية حتى تكون النتيجة ديال هادي خدامة.
 
 ## الشهر 1 — Electronics & Embedded
