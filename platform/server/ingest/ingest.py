@@ -6,12 +6,18 @@ Topics:
     lab/<device>/status     "online" | "offline"         → devices
 
 قاعدة ذهبية: حتى payload (مهما كان خايب) ما يقدرش يطيّح الخدمة.
+
+Retention (thread فـ الخلفية، كل PRUNE_EVERY_S):
+    telemetry > RETENTION_DAYS        → تلخيص ساعي فـ telemetry_hourly ثم مسح
+    events    > EVENT_RETENTION_DAYS  → مسح
+    0 = ما تمسح والو
 """
 import json
 import logging
 import math
 import os
 import re
+import threading
 import time
 
 import paho.mqtt.client as mqtt
@@ -26,6 +32,9 @@ MQTT_PASSWORD = os.environ.get("MQTT_PASSWORD", "")
 
 MAX_PAYLOAD = 4096          # bytes — ESP32 كيصيفط < 512
 MAX_METRICS = 32            # metrics فـ message وحدة
+RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "90"))
+EVENT_RETENTION_DAYS = int(os.environ.get("EVENT_RETENTION_DAYS", "365"))
+PRUNE_EVERY_S = int(os.environ.get("PRUNE_EVERY_S", "3600"))
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")   # device / metric / event type
 
 
@@ -158,6 +167,63 @@ class Store:
         return False
 
 
+# ---------------------------------------------------------------- retention
+# Statement واحد = atomic: الصفوف كيتمسحو ghir إلا تلخصو.
+# كنمشيو نهار بنهار (من الأقدم) باش ما نبلوكيوش DB بـ delete كبير.
+ROLLUP_SQL = """
+WITH old AS (
+    DELETE FROM telemetry
+    WHERE time < LEAST(now() - make_interval(days => %(days)s),
+                       (SELECT min(time) FROM telemetry) + interval '1 day')
+    RETURNING time, device, metric, value
+)
+INSERT INTO telemetry_hourly AS h (hour, device, metric, n, avg, min, max)
+SELECT date_trunc('hour', time), device, metric, count(*), avg(value), min(value), max(value)
+FROM old GROUP BY 1, 2, 3
+ON CONFLICT (hour, device, metric) DO UPDATE SET
+    avg = (h.avg * h.n + EXCLUDED.avg * EXCLUDED.n) / (h.n + EXCLUDED.n),
+    n   = h.n + EXCLUDED.n,
+    min = LEAST(h.min, EXCLUDED.min),
+    max = GREATEST(h.max, EXCLUDED.max)
+"""
+EVENTS_SQL = "DELETE FROM events WHERE time < now() - make_interval(days => %(days)s)"
+
+
+def prune(conn, days=RETENTION_DAYS, event_days=EVENT_RETENTION_DAYS, max_batches=1000):
+    """Return (hourly_rows_upserted, events_deleted). conn = autocommit."""
+    rolled = deleted = 0
+    if days > 0:
+        for _ in range(max_batches):
+            cur = conn.execute(ROLLUP_SQL, {"days": days})
+            if cur.rowcount <= 0:
+                break
+            rolled += cur.rowcount
+    if event_days > 0:
+        deleted = conn.execute(EVENTS_SQL, {"days": event_days}).rowcount
+    return rolled, deleted
+
+
+def retention_loop(url: str, stop: threading.Event):
+    if RETENTION_DAYS <= 0 and EVENT_RETENTION_DAYS <= 0:
+        log.info("retention disabled")
+        return
+    log.info("retention: telemetry %sd → hourly, events %sd, every %ss",
+             RETENTION_DAYS, EVENT_RETENTION_DAYS, PRUNE_EVERY_S)
+    while not stop.wait(60 if PRUNE_EVERY_S > 60 else PRUNE_EVERY_S):
+        try:
+            with psycopg.connect(url, autocommit=True) as conn:
+                rolled, deleted = prune(conn)
+            if rolled or deleted:
+                log.info("retention: %d hourly rows upserted, %d events deleted", rolled, deleted)
+        except psycopg.errors.UndefinedTable:
+            log.error("retention: telemetry_hourly ما كاينش — DB قديمة. "
+                      "دير db/init/04-retention.sql (platform/README.md → Upgrade v0.4 → v0.5)")
+        except Exception:   # noqa: BLE001 — retention ما خاصهاش تطيح ingest
+            log.exception("retention failed — retry next round")
+        if stop.wait(max(PRUNE_EVERY_S - 60, 0)):
+            return
+
+
 # ---------------------------------------------------------------- mqtt
 def handle(store: Store, topic: str, payload: bytes):
     """on_message logic — ما كترمي حتى exception (paho كيطيح بيها)."""
@@ -177,6 +243,8 @@ def main():
                         format="%(asctime)s %(levelname)s %(message)s")
     store = Store(os.environ["DATABASE_URL"])
     store._connect()
+    threading.Thread(target=retention_loop, args=(store.url, threading.Event()),
+                     daemon=True, name="retention").start()
 
     def on_connect(client, userdata, flags, reason_code, properties):
         log.info("MQTT connected (%s) — subscribing lab/#", reason_code)

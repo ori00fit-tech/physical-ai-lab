@@ -45,6 +45,9 @@ services:
       MQTT_USER: ingest
       MQTT_PASSWORD: ${MQTT_INGEST_PASSWORD:?run ./init.sh first}
       DATABASE_URL: postgresql://lab:${POSTGRES_PASSWORD}@db:5432/lab
+      # البيانات الخام > 90 يوم → ملخص ساعي (telemetry_hourly). 0 = ما تمسح والو
+      RETENTION_DAYS: ${RETENTION_DAYS:-90}
+      EVENT_RETENTION_DAYS: ${EVENT_RETENTION_DAYS:-365}
 
   api:
     build: ./api

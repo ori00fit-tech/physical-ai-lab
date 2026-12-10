@@ -31,16 +31,32 @@ def test_zscore_needs_enough_points_and_variance():
     assert api.zscore_anomalies([(t(i), 5.0) for i in range(20)])["anomalies"] == []
 
 
+TOKEN = "t" * 32
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
 def test_token_required(monkeypatch):
-    monkeypatch.setattr(api, "API_TOKEN", "s3cret")
+    monkeypatch.setattr(api, "API_TOKEN", TOKEN)
     c = TestClient(api.app)
     assert c.get("/api/devices").status_code == 401
     assert c.get("/api/devices", headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert c.get("/api/devices", headers={"Authorization": TOKEN}).status_code == 401   # بلا Bearer
+
+
+def test_fails_closed_without_token(monkeypatch):
+    # الخطأ القديم: API_TOKEN خاوي = بلا مصادقة. دابا = 503 لكل /api/* المحمية
+    c = TestClient(api.app)
+    for bad in ("", "short"):
+        monkeypatch.setattr(api, "API_TOKEN", bad)
+        for path in ("/api/devices", "/api/events", "/api/stats",
+                     "/api/telemetry?device=n1&metric=t", "/api/devices/n1/latest"):
+            assert c.get(path).status_code == 503, (bad, path)
+            assert c.get(path, headers={"Authorization": "Bearer "}).status_code == 503
 
 
 def test_validation_rejects_bad_names(monkeypatch):
-    monkeypatch.setattr(api, "API_TOKEN", "")
-    c = TestClient(api.app)
+    monkeypatch.setattr(api, "API_TOKEN", TOKEN)
+    c = TestClient(api.app, headers=AUTH)
     assert c.get("/api/telemetry", params={"device": "x;drop", "metric": "t"}).status_code == 422
     assert c.get("/api/telemetry", params={"device": "n1", "metric": "t", "minutes": 0}).status_code == 422
 
@@ -60,7 +76,7 @@ def test_health_without_db(monkeypatch):
 def client(monkeypatch):
     import psycopg
     with psycopg.connect(TEST_DB, autocommit=True) as conn:
-        conn.execute("TRUNCATE telemetry, events, devices")
+        conn.execute("TRUNCATE telemetry, telemetry_hourly, events, devices")
         conn.execute("INSERT INTO devices VALUES ('n1','online',now()), ('n2','online',now() - interval '1 hour')")
         conn.execute("""INSERT INTO telemetry (time, device, metric, value)
                         SELECT now() - make_interval(mins => g), 'n1', 'temp_c', 22 + (g % 2) * 0.2
@@ -68,8 +84,8 @@ def client(monkeypatch):
         conn.execute("INSERT INTO telemetry (time, device, metric, value) VALUES (now(), 'n1', 'temp_c', 60)")
         conn.execute("""INSERT INTO events (device, type, data) VALUES ('n1','motion','{"count":1}')""")
     monkeypatch.setattr(api, "DATABASE_URL", TEST_DB)
-    monkeypatch.setattr(api, "API_TOKEN", "")
-    return TestClient(api.app)
+    monkeypatch.setattr(api, "API_TOKEN", TOKEN)
+    return TestClient(api.app, headers=AUTH)
 
 
 @needs_db
@@ -84,6 +100,12 @@ def test_latest_and_series(client):
     assert client.get("/api/devices/nope/latest").status_code == 404
     pts = client.get("/api/telemetry", params={"device": "n1", "metric": "temp_c"}).json()["points"]
     assert len(pts) == 41 and pts[-1]["value"] == 60      # مرتبين من القديم للجديد
+
+
+@needs_db
+def test_stats(client):
+    st = client.get("/api/stats").json()
+    assert st["db_bytes"] > 0 and st["tables"]["telemetry"]["rows"] == 41
 
 
 @needs_db

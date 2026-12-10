@@ -11,7 +11,7 @@
 | 4 | DHT11 + OLED → `TESTED` + أول CSV | أنت | ⬜ |
 | 5 | Logic Analyzer: I2C decode ديال OLED | أنت | ⬜ |
 | 6 | MQTT: passwd init + port مقيد | ✅ PR v0.2 | ✅ |
-| 7 | Oracle VPS: SSH keys + UFW + Docker | أنت | ⬜ |
+| 7 | Oracle VPS: SSH keys + iptables (ماشي UFW) + Docker → `setup-oracle.sh` | أنت | ⬜ |
 | 8 | أول ESP32 → MQTT (عبر WireGuard) | مشترك | ⬜ |
 | 9 | أول experiment موثق `VERIFIED` | أنت | ⬜ |
 
@@ -38,6 +38,22 @@
 | 8 | Stack القديم `03-linux-cloud/mqtt-stack` → `platform/server` | ✅ |
 
 > ⬜ اللي باقي كيحتاج **hardware حقيقي** (أنت): V0.2 #1–5، #7–9 و V0.3 #3–5.
+
+## 🎯 V0.5 — من "كيتـcompila" لـ "خدام فالواقع"
+قاعدة: ما نزيدوش مشاريع كبار جداد قبل ما المنصة تخدم Hardware → Cloud.
+
+| # | المهمة | معيار القبول | الحالة |
+|---|---|---|---|
+| 1 | ESP32 حقيقي (Blink → Lab Node) | `TESTED` + سطر فـ journal | ⬜ أنت |
+| 2 | MQTT محلي (Phase 1) | بيانات حقيقية فـ `telemetry` | ⬜ أنت |
+| 3 | Oracle + WireGuard | الـ 7 tests ديال `platform/README.md` → "Phase 2: test ديال القبول" | ⬜ أنت |
+| 4 | API token: fail closed | token خاوي/قصير = 503 (tests) | `IMPLEMENTED` |
+| 5 | Retention + أرشيف ساعي + `/api/stats` | tests + Docker: 0 قياس ضاع | `IMPLEMENTED` |
+| 6 | Backup verify + تنبيه القرص | backup مخسور كيترفض (Docker) | `IMPLEMENTED` |
+| 7 | Dashboard: token فـ session | Cancel ما كيعلقش، خروج ⎋ | `IMPLEMENTED` |
+| 8 | السلامة: HEPA فـ الشفاط، جهد المروحة | README محدثين | ✅ |
+| 9 | جرد الخردة + `INVENTORY.md` (❓) | كلشي محدد | ⬜ أنت |
+| 10 | AI Data Assistant (كيقرا `/api/*`) | أول ملخص ذكي لبيانات حقيقية | ⬜ من بعد #1–3 |
 
 > مستويات الحالة: [docs/STATUS.md](docs/STATUS.md)
 
@@ -67,7 +83,7 @@
 - **🎯 النتيجة:** شبكة لاسلكية تجريبية
 
 ## الشهر 3 — Linux & Cloud
-- [ ] Oracle VPS: SSH keys، UFW، updates
+- [ ] Oracle VPS: SSH keys، firewall (iptables ديال Oracle، ماشي UFW)، updates → `platform/server/vps/setup-oracle.sh`
 - [ ] Docker + Docker Compose
 - [ ] Mosquitto (MQTT) → `03-linux-cloud/mqtt-stack`
 - [x] PostgreSQL + FastAPI → `platform/server/{db,api}`

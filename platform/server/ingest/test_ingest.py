@@ -86,7 +86,7 @@ TEST_DB = os.environ.get("TEST_DATABASE_URL")
 def test_store_writes_and_survives_bad_rows():
     import psycopg
     with psycopg.connect(TEST_DB, autocommit=True) as c:
-        c.execute("TRUNCATE telemetry, events, devices")
+        c.execute("TRUNCATE telemetry, telemetry_hourly, events, devices")
     s = Store(TEST_DB)
     assert s.write(parse("lab/n1/telemetry", b'{"temp_c":21.5}'))
     # row خايبة (NUL ف type ما دازتش من parse) → ترفض بلا exception
@@ -97,6 +97,49 @@ def test_store_writes_and_survives_bad_rows():
         assert c.execute("SELECT count(*) FROM telemetry").fetchone()[0] == 1
         assert c.execute("SELECT count(*) FROM events").fetchone()[0] == 1
         assert c.execute("SELECT status FROM devices").fetchone()[0] == "online"
+
+
+@pytest.mark.skipif(not TEST_DB, reason="TEST_DATABASE_URL not set")
+def test_retention_rolls_up_then_deletes():
+    import psycopg
+
+    from ingest import prune
+    with psycopg.connect(TEST_DB, autocommit=True) as c:
+        c.execute("TRUNCATE telemetry, telemetry_hourly, events, devices")
+        # 100 يوم ديال البيانات: كل 30 دقيقة → قيم 1..N
+        c.execute("""INSERT INTO telemetry (time, device, metric, value)
+                     SELECT date_trunc('hour', now()) - make_interval(mins => 30 * g), 'n1', 'temp_c', g
+                     FROM generate_series(1, 4800) g""")
+        c.execute("""INSERT INTO events (time, device, type) VALUES
+                     (now() - interval '400 days', 'n1', 'old'), (now(), 'n1', 'new')""")
+        before = c.execute("SELECT count(*), sum(value) FROM telemetry "
+                           "WHERE time < now() - interval '90 days'").fetchone()
+
+        rolled, deleted = prune(c, days=90, event_days=365)
+
+        assert deleted == 1
+        assert c.execute("SELECT min(time) > now() - interval '90 days' FROM telemetry").fetchone()[0]
+        n, total = c.execute("SELECT sum(n), sum(avg * n) FROM telemetry_hourly").fetchone()
+        assert n == before[0] and abs(total - before[1]) < 1e-6     # ما ضاع حتى قياس
+        assert rolled > 0
+        assert prune(c, days=90, event_days=365) == (0, 0)            # المرة الثانية: والو
+        # قياس كل 30 دقيقة → ساعة كاملة = 2 قياسات
+        assert c.execute("SELECT max(n) FROM telemetry_hourly").fetchone()[0] == 2
+
+
+@pytest.mark.skipif(not TEST_DB, reason="TEST_DATABASE_URL not set")
+def test_retention_merges_into_existing_hour():
+    import psycopg
+
+    from ingest import prune
+    with psycopg.connect(TEST_DB, autocommit=True) as c:
+        c.execute("TRUNCATE telemetry, telemetry_hourly")
+        h = "date_trunc('hour', now() - interval '100 days')"
+        c.execute(f"INSERT INTO telemetry_hourly VALUES ({h}, 'n1', 't', 2, 10, 9, 11)")
+        c.execute(f"INSERT INTO telemetry (time, device, metric, value) VALUES "
+                  f"({h} + interval '5 min', 'n1', 't', 40), ({h} + interval '6 min', 'n1', 't', 1)")
+        prune(c, days=90, event_days=0)
+        assert c.execute("SELECT n, avg, min, max FROM telemetry_hourly").fetchone() == (4, 15.25, 1, 40)
 
 
 if __name__ == "__main__":
