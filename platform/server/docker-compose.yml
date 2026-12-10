@@ -22,6 +22,7 @@ services:
       POSTGRES_USER: lab
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./init.sh first}
       GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:?run ./init.sh first}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?run ./init.sh first}
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -45,6 +46,19 @@ services:
       MQTT_PASSWORD: ${MQTT_INGEST_PASSWORD:?run ./init.sh first}
       DATABASE_URL: postgresql://lab:${POSTGRES_PASSWORD}@db:5432/lab
 
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Dashboard + API. Default 127.0.0.1 (SSH tunnel). فالدار: API_BIND=<LAN-IP>
+      - "${API_BIND:-127.0.0.1}:8000:8000"
+    environment:
+      DATABASE_URL: postgresql://api_reader:${API_DB_PASSWORD}@db:5432/lab
+      API_TOKEN: ${API_TOKEN:?run ./init.sh first}
+
   grafana:
     image: grafana/grafana:12.0.0
     restart: unless-stopped
@@ -58,6 +72,7 @@ services:
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
   mosquitto-data:

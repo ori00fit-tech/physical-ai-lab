@@ -37,6 +37,7 @@ ESP32 GPIO16 ─[1kΩ]─► B  NPN (S8050 / 2N2222)
 | `PWM_INVERTED = true` | NPN كيقلب الإشارة، الكود كيصلحها |
 | 10kΩ لـ 3V3 | Tach open-collector → خاص pull-up، و 3V3 آمن |
 | GND مشترك | بلاه القياس غالط |
+| ⚠️ WROVER | GPIO16/17 محجوزين لـ PSRAM → استعمل 33 (PWM) و 14 (Tach) وبدّلهم فـ `main.cpp` |
 
 **مروحة 3-wire؟** ما فيهاش PWM — RPM غير. **مروحة 2-wire؟** ما فيها لا PWM لا RPM.
 

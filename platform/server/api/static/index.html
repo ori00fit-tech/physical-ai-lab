@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#191919">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>PHYSICAL AI LAB</title>
+<style>
+  :root {
+    --bg: #f5f5f5; --surface-1: #ffffff; --grid: #e6e6e6;
+    --text-primary: #191919; --text-secondary: #666666;
+    --series-1: #257de0; --good: #0aac23; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101010; --surface-1: #191919; --grid: #2e2e2e;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text-primary); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }
+  h1 { font-size: 17px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .muted { color: var(--text-secondary); font-size: 13px; }
+  main { padding: 0 12px 24px; display: grid; gap: 12px; max-width: 720px; margin: auto; }
+  .card { background: var(--surface-1); border-radius: 12px; padding: 14px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .status { font-size: 13px; }
+  .status.on  { color: var(--good); }
+  .status.off { color: var(--critical); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+  .tile { border: 1px solid var(--grid); border-radius: 8px; padding: 8px; }
+  .tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  select, button, input { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--grid);
+                          background: var(--surface-1); color: var(--text-primary); }
+  .chart { position: relative; margin-top: 8px; }
+  .chart svg { width: 100%; height: 160px; display: block; direction: ltr; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: var(--text-primary); color: var(--surface-1);
+         font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; display: none; direction: ltr; }
+  ul.events { list-style: none; margin: 0; padding: 0; }
+  ul.events li { padding: 6px 0; border-bottom: 1px solid var(--grid); font-size: 14px; }
+  .err { color: var(--critical); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 PHYSICAL AI LAB</h1>
+  <span class="muted" id="updated">…</span>
+</header>
+<main>
+  <div id="error" class="card err" hidden></div>
+  <section id="devices"></section>
+
+  <section class="card">
+    <div class="row">
+      <h2 id="chart-title">Telemetry</h2>
+      <span>
+        <select id="metric" aria-label="metric"></select>
+        <select id="range" aria-label="الفترة">
+          <option value="60">1h</option><option value="360">6h</option>
+          <option value="1440">24h</option><option value="10080">7d</option>
+        </select>
+      </span>
+    </div>
+    <div class="chart" id="chart"><svg aria-hidden="true"></svg><div class="tip" id="tip"></div></div>
+    <div class="muted" id="chart-note"></div>
+  </section>
+
+  <section class="card">
+    <h2>آخر الأحداث</h2>
+    <ul class="events" id="events"></ul>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem("labToken") || "";
+let selected = { device: null, metric: localStorage.getItem("labMetric") || "temp_c" };
+
+async function api(path) {
+  const r = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {} });
+  if (r.status === 401) {
+    token = prompt("API token (من .env → API_TOKEN):") || "";
+    localStorage.setItem("labToken", token);
+    return api(path);
+  }
+  if (!r.ok) throw new Error(path + " → " + r.status);
+  return r.json();
+}
+
+const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1));
+const ago = (s) => s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function loadDevices() {
+  const devs = await api("/api/devices");
+  if (!devs.length) { $("devices").innerHTML = `<div class="card muted">ما كاين حتى جهاز. شغّل ./add-device.sh</div>`; return; }
+  if (!selected.device || !devs.find((d) => d.device === selected.device)) selected.device = devs[0].device;
+  const cards = await Promise.all(devs.map(async (d) => {
+    let metrics = {};
+    try { metrics = (await api(`/api/devices/${encodeURIComponent(d.device)}/latest`)).metrics; } catch (e) {}
+    const tiles = Object.entries(metrics).map(([k, m]) =>
+      `<div class="tile"><span class="muted">${esc(k)}</span><b>${fmt(m.value)}</b></div>`).join("");
+    return { d, metrics, html: `
+      <div class="card">
+        <div class="row">
+          <h2>${esc(d.device)}</h2>
+          <span class="status ${d.online ? "on" : "off"}">${d.online ? "● online" : "○ offline"} · ${ago(d.age_s)}</span>
+        </div>
+        <div class="tiles">${tiles || '<span class="muted">ما كاين حتى قراءة ف 24h</span>'}</div>
+      </div>` };
+  }));
+  $("devices").innerHTML = cards.map((c) => c.html).join("");
+  const current = cards.find((c) => c.d.device === selected.device);
+  const names = Object.keys(current ? current.metrics : {});
+  if (names.length && !names.includes(selected.metric)) selected.metric = names[0];
+  $("metric").innerHTML = names.map((n) => `<option ${n === selected.metric ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
+
+function drawChart(points) {
+  const svg = $("chart").querySelector("svg");
+  const W = svg.clientWidth || 600, H = 160, P = { l: 36, r: 8, t: 8, b: 20 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (points.length < 2) { svg.innerHTML = ""; $("chart-note").textContent = "ما كافيش ديال البيانات فهاد الفترة."; return; }
+  const ts = points.map((p) => +new Date(p.time)), vs = points.map((p) => p.value);
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const t0 = ts[0], t1 = ts[ts.length - 1] || t0 + 1;
+  const x = (t) => P.l + (t - t0) / (t1 - t0 || 1) * (W - P.l - P.r);
+  const y = (v) => H - P.b - (v - lo) / (hi - lo) * (H - P.t - P.b);
+  const d = points.map((p, i) => `${i ? "L" : "M"}${x(ts[i]).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
+  const ticks = [lo, (lo + hi) / 2, hi];
+  svg.innerHTML = `
+    ${ticks.map((v) => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
+      <text x="${P.l - 4}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${fmt(v)}</text>`).join("")}
+    <text x="${P.l}" y="${H - 4}" font-size="11" fill="var(--text-secondary)">${new Date(t0).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</text>
+    <text x="${W - P.r}" y="${H - 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${new Date(t1).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</text>
+    <path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line id="xh" y1="${P.t}" y2="${H - P.b}" stroke="var(--text-secondary)" stroke-dasharray="3 3" visibility="hidden"/>
+    <circle id="dot" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" visibility="hidden"/>
+    <rect x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}" fill="transparent" id="hit"/>`;
+  $("chart-note").textContent = `${points.length} نقطة · min ${fmt(Math.min(...vs))} · max ${fmt(Math.max(...vs))}`;
+
+  const hit = svg.querySelector("#hit"), xh = svg.querySelector("#xh"), dot = svg.querySelector("#dot"), tip = $("tip");
+  const move = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+    const t = t0 + (px * W / r.width - P.l) / (W - P.l - P.r) * (t1 - t0);
+    let i = 0; while (i < ts.length - 1 && ts[i + 1] < t) i++;
+    if (i < ts.length - 1 && ts[i + 1] - t < t - ts[i]) i++;
+    const cx = x(ts[i]), cy = y(vs[i]);
+    xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("visibility", "visible");
+    tip.style.display = "block";
+    tip.textContent = `${new Date(ts[i]).toLocaleTimeString()} · ${fmt(vs[i])}`;
+    tip.style.left = Math.min(Math.max(cx * r.width / W - tip.offsetWidth / 2, 0), r.width - tip.offsetWidth) + "px";
+  };
+  const leave = () => { xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.style.display = "none"; };
+  hit.addEventListener("mousemove", move); hit.addEventListener("touchmove", move, { passive: true });
+  hit.addEventListener("mouseleave", leave); hit.addEventListener("touchend", leave);
+}
+
+async function loadChart() {
+  if (!selected.device) return;
+  $("chart-title").textContent = `${selected.device} · ${selected.metric}`;
+  const q = new URLSearchParams({ device: selected.device, metric: selected.metric, minutes: $("range").value });
+  drawChart((await api("/api/telemetry?" + q)).points);
+}
+
+async function loadEvents() {
+  const evs = await api("/api/events?limit=15");
+  $("events").innerHTML = evs.map((e) =>
+    `<li><b>${esc(e.type)}</b> · ${esc(e.device)} <span class="muted">${new Date(e.time).toLocaleString()}</span></li>`
+  ).join("") || '<li class="muted">ما كاين حتى حدث</li>';
+}
+
+async function refresh() {
+  try {
+    await loadDevices();
+    await Promise.all([loadChart(), loadEvents()]);
+    $("error").hidden = true;
+    $("updated").textContent = new Date().toLocaleTimeString();
+  } catch (e) {
+    $("error").hidden = false;
+    $("error").textContent = "⚠️ " + e.message;
+  }
+}
+
+$("metric").onchange = (e) => { selected.metric = e.target.value; localStorage.setItem("labMetric", selected.metric); loadChart(); };
+$("range").onchange = loadChart;
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>

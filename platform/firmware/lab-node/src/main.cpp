@@ -7,8 +7,11 @@
 //
 //  Topics (DEVICE_ID = MQTT_USER):
 //    lab/<id>/telemetry  JSON كل TELEMETRY_EVERY_MS
-//    lab/<id>/event      JSON ملي كاين حركة
+//    lab/<id>/event      JSON ملي كاين حركة (queue إلا MQTT مقطوع)
 //    lab/<id>/status     "online" / "offline" (retained + LWT)
+//
+//  Phase 2 (WireGuard): إلا WG_PRIVATE_KEY معرّف فـ secrets.h،
+//  الجهاز كيدير tunnel لـ VPS قبل MQTT. شوف platform/server/vps/wireguard.sh
 // ============================================================
 #include <Arduino.h>
 #include <WiFi.h>
@@ -18,6 +21,7 @@
 #include <DHT.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include <time.h>
 #include "pins.h"
 
 #if __has_include("secrets.h")
@@ -27,12 +31,23 @@
   #include "secrets.h.example"
 #endif
 
+#if defined(REQUIRE_WIREGUARD) && !defined(WG_PRIVATE_KEY)
+  #error "env esp32dev-wireguard: زيد WG_* فـ secrets.h (sudo bash wireguard.sh add-peer <id> --esp32)"
+#endif
+#ifdef WG_PRIVATE_KEY
+  #include <WireGuard-ESP32.h>
+  #define USE_WIREGUARD 1
+#else
+  #define USE_WIREGUARD 0
+#endif
+
 // ---------------- config
 const unsigned long TELEMETRY_EVERY_MS = 10000;
 const unsigned long SENSOR_EVERY_MS    = 2000;
 const unsigned long MQTT_RETRY_MS      = 5000;
 const unsigned long MOTION_LED_MS      = 2000;
 const unsigned long PIR_WARMUP_MS      = 30000;
+const uint8_t       EVENT_QUEUE_LEN    = 16;   // motion events محفوظين ملي MQTT مقطوع
 
 // ---------------- objects
 DHT dht(PIN_DHT, DHT11);
@@ -45,8 +60,37 @@ char topicTelemetry[64], topicEvent[64], topicStatus[64];
 float tempC = NAN, humidity = NAN;
 volatile bool motionFlag = false;
 uint32_t motionCount = 0;
-unsigned long lastSensor = 0, lastTelemetry = 0, lastMqttTry = 0, motionUntil = 0;
-bool oledOk = false, pirArmed = false;
+unsigned long lastSensor = 0, lastTelemetry = 0, lastMqttTry = 0, motionAt = 0;
+bool oledOk = false, pirArmed = false, motionLed = false;
+
+#if USE_WIREGUARD
+WireGuard wg;
+bool wgUp = false, ntpStarted = false;
+
+// WireGuard خاصو الوقت الصحيح (handshake فيه timestamp) → NTP الأول
+void ensureWireGuard() {
+  if (wgUp || WiFi.status() != WL_CONNECTED) return;
+  if (!ntpStarted) {
+    configTime(0, 0, "pool.ntp.org", "time.google.com");
+    ntpStarted = true;
+    return;
+  }
+  if (time(nullptr) < 1700000000) return;   // مازال ما تزامنش
+  IPAddress local;
+  local.fromString(WG_LOCAL_IP);
+  wgUp = wg.begin(local, WG_PRIVATE_KEY, WG_ENDPOINT, WG_PEER_PUBLIC, WG_ENDPOINT_PORT);
+  Serial.println(wgUp ? "WireGuard up" : "ERR: WireGuard begin failed");
+}
+bool networkReady() { return WiFi.status() == WL_CONNECTED && wgUp; }
+#else
+bool networkReady() { return WiFi.status() == WL_CONNECTED; }
+#endif
+
+// Ring buffer: كل event = {count, age}. إلا تعمر، كنمسحو الأقدم.
+struct PendingEvent { uint32_t count; unsigned long at; };
+PendingEvent eventQueue[EVENT_QUEUE_LEN];
+uint8_t qHead = 0, qLen = 0;
+uint32_t eventsDropped = 0;
 
 void IRAM_ATTR onMotion() { motionFlag = true; }
 
@@ -68,8 +112,13 @@ void drawOled() {
   oled.setTextSize(1);
   oled.setCursor(0, 0);
   oled.printf("%s\n", DEVICE_ID);
-  oled.printf("W:%s M:%s\n",
+  oled.printf("W:%s%s M:%s\n",
               WiFi.status() == WL_CONNECTED ? "ok" : "--",
+#if USE_WIREGUARD
+              wgUp ? " V:ok" : " V:--",
+#else
+              "",
+#endif
               mqtt.connected() ? "ok" : "--");
   oled.setTextSize(2);
   oled.setCursor(0, 22);
@@ -84,7 +133,7 @@ void drawOled() {
 }
 
 void ensureMqtt() {
-  if (WiFi.status() != WL_CONNECTED || mqtt.connected()) return;
+  if (!networkReady() || mqtt.connected()) return;
   if (millis() - lastMqttTry < MQTT_RETRY_MS) return;
   lastMqttTry = millis();
 
@@ -111,14 +160,31 @@ void publishTelemetry() {
   mqtt.publish(topicTelemetry, buf);
 }
 
-void publishMotion() {
-  if (!mqtt.connected()) return;
-  JsonDocument doc;
-  doc["type"]  = "motion";
-  doc["count"] = motionCount;
-  char buf[96];
-  serializeJson(doc, buf, sizeof(buf));
-  mqtt.publish(topicEvent, buf);
+void queueMotion(unsigned long now) {
+  if (qLen == EVENT_QUEUE_LEN) {          // ممتلئ → نخسرو الأقدم
+    qHead = (qHead + 1) % EVENT_QUEUE_LEN;
+    qLen--;
+    eventsDropped++;
+  }
+  eventQueue[(qHead + qLen) % EVENT_QUEUE_LEN] = {motionCount, now};
+  qLen++;
+}
+
+// كيصيفط events اللي تسناو (بالترتيب). age_ms = شحال تعطل قبل ما يتصيفط.
+void flushEvents() {
+  while (qLen && mqtt.connected()) {
+    const PendingEvent &e = eventQueue[qHead];
+    JsonDocument doc;
+    doc["type"]   = "motion";
+    doc["count"]  = e.count;
+    doc["age_ms"] = millis() - e.at;
+    if (eventsDropped) doc["dropped"] = eventsDropped;
+    char buf[128];
+    serializeJson(doc, buf, sizeof(buf));
+    if (!mqtt.publish(topicEvent, buf)) return;   // نعاودو من بعد
+    qHead = (qHead + 1) % EVENT_QUEUE_LEN;
+    qLen--;
+  }
 }
 
 // ---------------- setup / loop
@@ -151,7 +217,7 @@ void loop() {
   unsigned long now = millis();
 
   // PIR كيتسلح بعد warm-up بلا ما نبلوكيو setup
-  if (!pirArmed && now > PIR_WARMUP_MS) {
+  if (!pirArmed && now >= PIR_WARMUP_MS) {
     attachInterrupt(digitalPinToInterrupt(PIN_PIR), onMotion, RISING);
     pirArmed = true;
     Serial.println("PIR armed");
@@ -160,10 +226,13 @@ void loop() {
   if (motionFlag) {
     motionFlag = false;
     motionCount++;
-    motionUntil = now + MOTION_LED_MS;
-    publishMotion();
+    motionAt = now;
+    motionLed = true;
+    queueMotion(now);
   }
-  digitalWrite(PIN_LED_BUILTIN, now < motionUntil);
+  // subtraction = صحيح حتى بعد millis() overflow (~49 يوم)
+  if (motionLed && now - motionAt >= MOTION_LED_MS) motionLed = false;
+  digitalWrite(PIN_LED_BUILTIN, motionLed);
 
   if (now - lastSensor >= SENSOR_EVERY_MS) {
     lastSensor = now;
@@ -172,8 +241,12 @@ void loop() {
     drawOled();
   }
 
+#if USE_WIREGUARD
+  ensureWireGuard();
+#endif
   ensureMqtt();
   mqtt.loop();
+  flushEvents();
 
   if (now - lastTelemetry >= TELEMETRY_EVERY_MS) {
     lastTelemetry = now;
