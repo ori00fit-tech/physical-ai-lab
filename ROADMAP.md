@@ -1,5 +1,7 @@
 # 🗺️ Roadmap — 6 أشهر
 
+> 🎮 جديد هنا؟ بدا بالـ **Levels L0 → L9** فـ [README](README.md). هاد الملف = الخطة الكاملة.
+
 ## 🎯 V0.2 — Hardware Verified Foundation (دابا)
 | # | المهمة | شكون | الحالة |
 |---|---|---|---|
@@ -48,9 +50,11 @@
 - [ ] قياس Voltage / Current / Resistance / Continuity → `00-foundations/electronics/01-multimeter`
 - [ ] أول لحام: Soldering practice → `00-foundations/electronics/02-soldering`
 - [ ] ESP32 Blink → `01-embedded-esp32/01-blink`
-- [ ] PWM (LED fade)
+- [ ] PWM (LED fade) → `01-embedded-esp32/04-pwm-fade`
 - [ ] DHT11 + OLED → `01-embedded-esp32/02-dht11-oled`
 - [ ] PIR alarm → `01-embedded-esp32/03-pir-alarm`
+- [ ] HC-SR04 + voltage divider → `01-embedded-esp32/05-hcsr04-distance`
+- [ ] أول تحليل CSV → `08-data-science/01-first-dataset`
 - [ ] Logic Analyzer: نشوف I2C ديال OLED فـ PulseView
 - **🎯 النتيجة:** أول جهاز ذكي خدام
 
