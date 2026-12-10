@@ -6,14 +6,17 @@
     GET /api/telemetry?device=&metric=&minutes=60
     GET /api/events?device=&limit=50
     GET /api/anomalies?device=&metric=&minutes=360&z=3
+    GET /api/stats                           حجم DB، عدد الصفوف، أقدم بيانات
     GET /                                    dashboard (static/index.html)
 
 الأمان:
     - DB role `api_reader` = SELECT فقط (ما يقدرش يكتب).
-    - إلا API_TOKEN معمّر → خاص header:  Authorization: Bearer <token>
+    - كل /api/* (غير health) خاصو:  Authorization: Bearer <API_TOKEN>
+    - API_TOKEN خاوي ولا قصير (< 16) → 503. ما كاينش "mode بلا token".
     - Port مربوط بـ 127.0.0.1 افتراضياً (SSH tunnel / WireGuard).
 """
 import hmac
+import logging
 import math
 import os
 import re
@@ -31,15 +34,22 @@ API_TOKEN = os.environ.get("API_TOKEN", "")
 OFFLINE_AFTER_S = int(os.environ.get("OFFLINE_AFTER_S", "60"))   # 6× telemetry interval
 NAME = r"^[A-Za-z0-9_.-]{1,64}$"
 STATIC = Path(__file__).parent / "static"
+MIN_TOKEN_LEN = 16
 
-app = FastAPI(title="PHYSICAL AI LAB API", version="0.4",
+log = logging.getLogger("api")
+if len(API_TOKEN) < MIN_TOKEN_LEN:
+    log.error("API_TOKEN missing or shorter than %d chars — protected endpoints will answer 503. "
+              "Run ./init.sh", MIN_TOKEN_LEN)
+
+app = FastAPI(title="PHYSICAL AI LAB API", version="0.5",
               docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 
 # ---------------------------------------------------------------- helpers
 def require_token(request: Request):
-    if not API_TOKEN:
-        return
+    # Fail closed: token ناقص = الباب مسدود، ماشي محلول
+    if len(API_TOKEN) < MIN_TOKEN_LEN:
+        raise HTTPException(503, "API_TOKEN not configured on server (run ./init.sh)")
     auth = request.headers.get("authorization", "")
     given = auth[7:] if auth.lower().startswith("bearer ") else ""
     if not hmac.compare_digest(given.encode(), API_TOKEN.encode()):
@@ -157,6 +167,19 @@ def anomalies(device: str = Query(..., pattern=NAME),
         ORDER BY time LIMIT 50000""", {"d": device, "m": metric, "min": minutes})
     result = zscore_anomalies([(r["time"], r["value"]) for r in rows], z=z)
     return {"device": device, "metric": metric, "minutes": minutes, "z": z, **result}
+
+
+@app.get("/api/stats", dependencies=[Depends(require_token)])
+def stats():
+    """باش تراقب الحجم: واش retention خدام؟ واش DB كتكبر بزاف؟"""
+    [db_row] = query("SELECT pg_database_size(current_database()) AS bytes")
+    tables = query("""
+        SELECT 'telemetry' AS name, count(*) AS rows, min(time) AS oldest FROM telemetry
+        UNION ALL SELECT 'events', count(*), min(time) FROM events
+        UNION ALL SELECT 'telemetry_hourly', count(*), min(hour) FROM telemetry_hourly""")
+    return {"db_bytes": db_row["bytes"],
+            "db_mb": round(db_row["bytes"] / 1024 / 1024, 1),
+            "tables": {t["name"]: {"rows": t["rows"], "oldest": t["oldest"]} for t in tables}}
 
 
 # ---------------------------------------------------------------- dashboard

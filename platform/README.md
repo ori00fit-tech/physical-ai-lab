@@ -1,4 +1,4 @@
-# 🧠 platform/ — PHYSICAL AI CONTROL CENTER (v0.4)
+# 🧠 platform/ — PHYSICAL AI CONTROL CENTER (v0.5)
 
 العمود الفقري ديال المختبر. كل مشروع فـ `01`→`10` كيتعلم مهارة، ومن بعد كيتزاد هنا كـ module.
 
@@ -54,9 +54,16 @@
 | `GET /api/telemetry?device=&metric=&minutes=60` | Time series |
 | `GET /api/events?device=&limit=50` | آخر الأحداث |
 | `GET /api/anomalies?device=&metric=&minutes=360&z=3` | قيم بعيدة على المتوسط (z-score) |
+| `GET /api/stats` | حجم DB + عدد الصفوف + أقدم بيانات (مراقبة retention) |
 | `GET /api/docs` | Swagger |
 
-الأمان: `Authorization: Bearer $API_TOKEN` (من `.env`). DB role `api_reader` = SELECT فقط.
+الأمان:
+| القاعدة | التفاصيل |
+|---|---|
+| Token إجباري | `Authorization: Bearer $API_TOKEN` لكل `/api/*` (غير `health`) |
+| Fail closed | `API_TOKEN` خاوي ولا < 16 حرف → **503**، ماشي "بلا مصادقة". و compose ما كيبداش بلاه |
+| DB | role `api_reader` = SELECT فقط |
+| Dashboard | Token فـ `sessionStorage` (كيتمسح ملي تسد الـ tab). كيتحفظ فـ الجهاز ghir إلا وافقتي. زر ⎋ = خروج |
 
 ```bash
 TOKEN=$(grep ^API_TOKEN .env | cut -d= -f2)
@@ -114,13 +121,41 @@ Firmware مع VPN: `pio run -e esp32dev-wireguard -t upload` (خاص WG_* فـ `
 | SSH tunnel | `ssh -L 3000:127.0.0.1:3000 ubuntu@<VPS>` | `ssh -L 8000:127.0.0.1:8000 ubuntu@<VPS>` |
 | WireGuard (`API_BIND=10.13.13.1`) | tunnel | `http://10.13.13.1:8000` |
 
+## Retention (حجم DB)
+ESP32 كيصيفط قراءة كل 10s → ~50k سطر فالنهار لكل جهاز. بلا retention، DB كتكبر بلا حد.
+
+| البيانات | كتبقى | من بعد |
+|---|---|---|
+| `telemetry` (خام) | `RETENTION_DAYS` (90) | كتتلخص فـ `telemetry_hourly` (avg/min/max/n) ثم كتتمسح |
+| `telemetry_hourly` | ديما | صغير بزاف: سطر/ساعة/metric |
+| `events` | `EVENT_RETENTION_DAYS` (365) | كتتمسح |
+
+- `ingest` كيدير هادشي كل ساعة فـ thread (`PRUNE_EVERY_S`). التلخيص والمسح = statement واحد → ما كيضيع حتى قياس.
+- بدّل فـ `.env`: `RETENTION_DAYS=30` · `0` = ما تمسح والو.
+- راقب: `curl -H "Authorization: Bearer $TOKEN" localhost:8000/api/stats`
+
 ## Backups
 ```bash
-./backup.sh                                   # → backups/lab-YYYYmmdd-HHMMSS.sql.gz (كيخلي 14 يوم)
+./backup.sh                                   # → backups/lab-….sql.gz + verify أوتوماتيكي (كيخلي 14 يوم)
+./backup.sh --verify [backups/lab-….sql.gz]   # restore فـ DB مؤقتة (lab_verify) + عدد الصفوف
 ./backup.sh --restore backups/lab-….sql.gz    # ⚠️ كيمسح البيانات الحالية
 # Cron:  17 3 * * * cd ~/physical-ai-lab/platform/server && ./backup.sh >> backups/backup.log 2>&1
 ```
+| الحماية | كيفاش |
+|---|---|
+| Backup خاوي | كيترفض |
+| Backup ما كيترجعش | verify كيفشل → الملف كيولي `.BROKEN`، والقدام **ما كيتمسحوش** |
+| القرص عامر | ≥ `DISK_WARN_PCT` (80%) → ⚠️ فـ `backup.log` |
+
 ⚠️ Backup فنفس الـ VPS ماشي backup: `scp` لـ Mac/PS4 مرة فالسيمانة.
+
+## Upgrade v0.4 → v0.5 (DB موجودة)
+```bash
+git pull
+docker compose exec -T db psql -U lab -d lab -v ON_ERROR_STOP=1 < db/init/04-retention.sql
+docker compose up -d --build
+```
+بلا هاد الخطوة: `ingest` كيبقى خدام ولكن كيكتب فـ log بلي `telemetry_hourly` ناقص، و `/api/stats` كيرجع خطأ.
 
 ## Upgrade v0.3 → v0.4 (إلا كان عندك DB قديمة)
 `db/init/*` كيخدمو غير على volume جديد. باش تزيد role ديال API لـ DB موجودة:
@@ -137,11 +172,27 @@ SQL
 docker compose up -d --build
 ```
 
+## ✅ Phase 2: test ديال القبول (على VPS حقيقي)
+CI كيـcompili ghir. هاد الـ checklist هو اللي كيخلي Phase 2 `TESTED`:
+
+| # | Test | الأمر | النتيجة المنتظرة |
+|---|---|---|---|
+| 1 | `wg0` طالع | `sudo wg show wg0` | `listening port: 51820` |
+| 2 | ESP32 متصل | `sudo wg show wg0 latest-handshakes` | handshake < 2 دقايق · OLED: `V:ok` |
+| 3 | MQTT عبر VPN | `docker compose logs ingest \| tail` | ما كاينش `ignored`، الصفوف كيتزادو |
+| 4 | 1883 ما كيبانش برا | من الهاتف بـ 4G: `nc -vz <VPS-IP> 1883` | **timeout / refused** |
+| 5 | انقطاع الإنترنت | طفي الـ router 2 دقايق وشعلو | ESP32 كيرجع بوحدو (`MQTT connected`) |
+| 6 | Reboot ديال VPS | `sudo reboot` | `wg0` + 5 containers طالعين بلا تدخل |
+| 7 | 24 ساعة | Grafana → Lab Overview | الخط بلا gaps كبار |
+
+> كتب النتائج فـ `docs/templates/experiment.md` → Phase 2 = `TESTED`.
+
 ## Tests
 ```bash
 pip install -r server/ingest/requirements.txt -r server/api/requirements.txt pytest httpx
 python -m pytest -q server/ingest server/api          # بلا DB: unit tests فقط
-# مع DB فارغة ديال tests (⚠️ كيمسح الجداول):
+# مع DB فارغة ديال tests (⚠️ كيمسح الجداول) — خاص كل db/init/*.sql:
+for f in server/db/init/*.sql; do psql "$TEST_DATABASE_URL" -f "$f"; done
 TEST_DATABASE_URL=postgresql://lab:pw@localhost:5432/labtest python -m pytest -q server/ingest server/api
 ```
 

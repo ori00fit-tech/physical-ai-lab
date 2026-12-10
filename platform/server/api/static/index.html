@@ -48,7 +48,8 @@
 <body>
 <header>
   <h1>🧪 PHYSICAL AI LAB</h1>
-  <span class="muted" id="updated">…</span>
+  <span><span class="muted" id="updated">…</span>
+    <button type="button" onclick="logout()" aria-label="خروج" title="نسى الـ token">⎋</button></span>
 </header>
 <main>
   <div id="error" class="card err" hidden></div>
@@ -77,16 +78,33 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-let token = localStorage.getItem("labToken") || "";
+// Token: افتراضياً غير لهاد الـ session (كيتمسح ملي تسد الـ tab).
+// كيتحفظ فـ الجهاز (localStorage) ghir إلا قلتي "OK" — مثلاً فـ هاتفك الشخصي.
+let token = sessionStorage.getItem("labToken") || localStorage.getItem("labToken") || "";
+
+function askToken() {
+  const t = (prompt("API token (من .env → API_TOKEN):") || "").trim();
+  if (!t) throw new Error("خاص API token باش نوريك البيانات");
+  if (confirm("نحفظ الـ token فهاد الجهاز؟ (Cancel = غير هاد الـ session)")) localStorage.setItem("labToken", t);
+  else { localStorage.removeItem("labToken"); sessionStorage.setItem("labToken", t); }
+  return t;
+}
+
+function logout() {
+  localStorage.removeItem("labToken");
+  sessionStorage.removeItem("labToken");
+  token = "";
+  location.reload();
+}
 let selected = { device: null, metric: localStorage.getItem("labMetric") || "temp_c" };
 
 async function api(path) {
   const r = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {} });
   if (r.status === 401) {
-    token = prompt("API token (من .env → API_TOKEN):") || "";
-    localStorage.setItem("labToken", token);
+    token = askToken();          // Cancel = خطأ واضح، ماشي prompt بلا نهاية
     return api(path);
   }
+  if (r.status === 503 && path !== "/api/health") throw new Error("Server: API_TOKEN ما معمّرش (./init.sh)");
   if (!r.ok) throw new Error(path + " → " + r.status);
   return r.json();
 }
