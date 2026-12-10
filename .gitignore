@@ -1,0 +1,10 @@
+.pio/
+.vscode/
+build/
+__pycache__/
+*.pyc
+.env
+secrets.h
+*.log
+data/raw/
+mosquitto/passwd

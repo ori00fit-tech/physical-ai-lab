@@ -1,0 +1,16 @@
+# Data Science & ML
+
+**المعدات:** Python
+
+| # | Project | الحالة |
+|---|---|---|
+| 01 | أول dataset: CSV ديال DHT11 | ⬜ |
+| 02 | Pandas + Matplotlib | ⬜ |
+| 03 | Time-series analysis | ⬜ |
+| 04 | Anomaly detection | ⬜ |
+| 05 | Temperature forecasting | ⬜ |
+| 06 | Wireless reliability prediction | ⬜ |
+
+
+
+> كل مشروع جديد: `mkdir 08-data-science/NN-name` + نسخة من `docs/templates/experiment.md`.
