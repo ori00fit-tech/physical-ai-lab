@@ -5,7 +5,7 @@
 ## 🎯 V0.2 — Hardware Verified Foundation (دابا)
 | # | المهمة | شكون | الحالة |
 |---|---|---|---|
-| 1 | كمّل `INVENTORY.md` (موديل ESP32، تردد CC1101، OLED address) | أنت | ⬜ |
+| 1 | كمّل `INVENTORY.md` (موديل ESP32، تردد CC1101، OLED address) | أنت | 🟡 CC1101 = 433 MHz ✅ · باقي 🔍 على القطع |
 | 2 | أكّد `shared/include/pins.h` مع الـ board الحقيقي | أنت | ⬜ |
 | 3 | Blink على board حقيقي → `TESTED` | أنت | ⬜ |
 | 4 | DHT11 + OLED → `TESTED` + أول CSV | أنت | ⬜ |
