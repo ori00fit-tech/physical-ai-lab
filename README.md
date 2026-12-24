@@ -134,7 +134,7 @@
 | الطريق | أول مهمة | فين |
 |---|---|---|
 | ☁️ **Cloud** | المختبر على Oracle VPS عبر WireGuard | [`platform/`](platform/) → Phase 2 |
-| 📡 **Wireless** | جوج ESP32 كيهضرو بـ NRF24 | [`02-wireless-rf/`](02-wireless-rf/) |
+| 📡 **Wireless** | جوج ESP32 كيهضرو بـ NRF24 → Grafana | [`02-wireless-rf/01-nrf24-link`](02-wireless-rf/01-nrf24-link/) |
 | 🤖 **AI** | Ollama كيلخص البيانات ديال الحساسات | [`04-ai-hybrid/`](04-ai-hybrid/) |
 | 🔐 **Security** | Wireshark على MQTT: شنو كيبان بلا TLS؟ | [`05-cybersecurity/`](05-cybersecurity/) |
 | 🦾 **Robotics** | Servo pan-tilt كيتبع الحركة | [`06-robotics/`](06-robotics/) |

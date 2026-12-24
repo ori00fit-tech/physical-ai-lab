@@ -16,6 +16,10 @@
 #define PIN_SPI_SCK       18
 #define PIN_SPI_SS        5
 
+// ---- NRF24L01 (SPI أعلاه + هادو)
+#define PIN_NRF_CSN       PIN_SPI_SS
+#define PIN_NRF_CE        33
+
 // ---- Sensors
 #define PIN_DHT           4
 #define PIN_PIR           27
