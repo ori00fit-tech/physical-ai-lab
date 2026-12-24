@@ -130,6 +130,7 @@ unsigned long lastReport = 0;
 
 void setup() {
   Serial.begin(SERIAL_BAUD);
+  Serial.setTimeout(50);   // readStringUntil ما يحبسش الـ loop
   delay(200);
   if (!radioSetup()) haltWithError("ERR: NRF24 ما جاوبش — شوف wiring / 3.3V / capacitor");
   Serial.printf("# pong ready · channel=%u · PA=%s\n", channel, PA_NAMES[paLevel]);
@@ -239,6 +240,7 @@ void report() {
 
 void setup() {
   Serial.begin(SERIAL_BAUD);
+  Serial.setTimeout(50);   // readStringUntil ما يحبسش الـ loop
   delay(200);
   snprintf(topicTelemetry, sizeof(topicTelemetry), "lab/%s/telemetry", NRF_DEVICE_ID);
   snprintf(topicStatus,    sizeof(topicStatus),    "lab/%s/status",    NRF_DEVICE_ID);

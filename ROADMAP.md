@@ -52,10 +52,21 @@
 | 6 | Backup verify + تنبيه القرص | backup مخسور كيترفض (Docker) | `IMPLEMENTED` |
 | 7 | Dashboard: token فـ session | Cancel ما كيعلقش، خروج ⎋ | `IMPLEMENTED` |
 | 8 | السلامة: HEPA فـ الشفاط، جهد المروحة | README محدثين | ✅ |
-| 9 | جرد الخردة + `INVENTORY.md` (❓) | كلشي محدد | ⬜ أنت |
+| 9 | جرد الخردة + `INVENTORY.md` (❓) | كلشي محدد | 🟡 المشتريات معمرة · باقي 🔍 على القطع |
 | 10 | AI Data Assistant (كيقرا `/api/*`) | أول ملخص ذكي لبيانات حقيقية | ⬜ من بعد #1–3 |
 
 > مستويات الحالة: [docs/STATUS.md](docs/STATUS.md)
+
+## 🎯 V0.6 — Wireless Observatory = أول E2E حقيقي
+قاعدة: كل قياس لاسلكي كيدوز فـ نفس المنصة (MQTT → Postgres → Grafana). ما كاين حتى infra جديدة، وما كنشريو والو.
+
+| # | المهمة | معيار القبول | الحالة |
+|---|---|---|---|
+| 1 | NRF24 link quality (ping ↔ pong) | تجارب 1–6 فـ [README](02-wireless-rf/01-nrf24-link/) + panels ديال Grafana عامرين | `IMPLEMENTED` (CI) · ⬜ أنت |
+| 2 | Logic Analyzer: SPI decode ديال NRF24 | screenshot ديال PulseView فـ experiment | ⬜ أنت |
+| 3 | CC1101 433 MHz: link + RSSI/noise floor بين modules ديالنا | `cc_rssi_dbm`، `cc_loss_pct` فـ Grafana | ⬜ |
+| 4 | Wi-Fi: RSSI ديال الـ router ديالنا + ازدحام الـ channels (أرقام مجمعة، بلا MAC/SSID ديال الناس) | `wifi_rssi_dbm`، `wifi_ap_count` | ⬜ |
+| 5 | AI Data Assistant + تنبيهات الهاتف (V0.5 #10) | ملخص + تنبيه على loss عالي | ⬜ من بعد #1 |
 
 ---
 
@@ -76,16 +87,16 @@
 
 ## الشهر 2 — Wireless & Networking
 - [ ] SPI / UART / I2C (فهم + Logic Analyzer)
-- [ ] NRF24: Link بين جوج ESP32
+- [ ] NRF24: Link بين جوج ESP32 → `02-wireless-rf/01-nrf24-link` (`IMPLEMENTED`)
 - [ ] CC1101: Link Sub-GHz (فترددات مسموحة)
-- [ ] Packet loss + latency test
+- [ ] Packet loss + latency test (مدمج فـ `01-nrf24-link` → Grafana)
 - [ ] TCP/IP basics + MQTT
 - **🎯 النتيجة:** شبكة لاسلكية تجريبية
 
 ## الشهر 3 — Linux & Cloud
 - [ ] Oracle VPS: SSH keys، firewall (iptables ديال Oracle، ماشي UFW)، updates → `platform/server/vps/setup-oracle.sh`
 - [ ] Docker + Docker Compose
-- [ ] Mosquitto (MQTT) → `03-linux-cloud/mqtt-stack`
+- [ ] Mosquitto (MQTT) → `platform/server` (ACL لكل جهاز)
 - [x] PostgreSQL + FastAPI → `platform/server/{db,api}`
 - [ ] ESP32 → MQTT → DB
 - **🎯 النتيجة:** منصة IoT متصلة
