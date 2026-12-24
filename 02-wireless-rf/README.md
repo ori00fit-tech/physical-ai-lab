@@ -4,7 +4,7 @@
 
 | # | Project | الحالة |
 |---|---|---|
-| 01 | NRF24 link (جوج ESP32) | ⬜ |
+| 01 | [NRF24 link quality](01-nrf24-link/) (جوج ESP32 → المنصة) | 🟡 IMPLEMENTED |
 | 02 | CC1101 link Sub-GHz | ⬜ |
 | 03 | Packet loss analyzer | ⬜ |
 | 04 | Latency measurement | ⬜ |

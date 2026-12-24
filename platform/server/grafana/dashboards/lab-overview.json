@@ -284,6 +284,103 @@
           "rawSql": "SELECT to_char(date_trunc('hour', time), 'MM-DD HH24h') AS hour, count(*) AS motion\nFROM events WHERE type = 'motion' AND device IN ($device) AND $__timeFilter(time)\nGROUP BY date_trunc('hour', time) ORDER BY date_trunc('hour', time)"
         }
       ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "NRF24 packet loss",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lab-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lab-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time AS \"time\", device AS metric, value\nFROM telemetry\nWHERE metric = 'nrf_loss_pct' AND device IN ($device) AND $__timeFilter(time)\nORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "NRF24 round-trip time",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lab-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lab-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time AS \"time\", device AS metric, value\nFROM telemetry\nWHERE metric = 'nrf_rtt_ms' AND device IN ($device) AND $__timeFilter(time)\nORDER BY 1"
+        }
+      ]
     }
   ]
 }
