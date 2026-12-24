@@ -54,6 +54,7 @@
 | ▶️ | فين تبدا |
 | ✅ | سالا ملي… (الدليل) |
 | 🏆 | تحدي البوس (اختياري، ولكن ممتع) |
+| 🎮 | **Quest**: الشرح الممتع خطوة بخطوة (أمثلة محسوبة، تجارب، أسئلة، شارة 🏅) |
 
 ### L0 🛠️ Setup — "الورشة واجدة"
 - 🎯 تنصب الأدوات وتـcompili أول مشروع **بلا ما تربط حتى حاجة**.
@@ -66,60 +67,70 @@
   pio run -d 01-embedded-esp32/01-blink
   ```
 - 📖 اقرا [`SAFETY.md`](SAFETY.md) (5 دقايق، مرة وحدة).
+- 🎮 **Quest:** [`00-foundations/00-setup/LEARN.md`](00-foundations/00-setup/LEARN.md)
 - ✅ كتشوف `[SUCCESS]`.
 - 🏆 عمّر [`INVENTORY.md`](INVENTORY.md): الموديل الدقيق ديال ESP32 (مكتوب على الـ chip).
 
 ### L1 💡 First Light — "أول حياة"
 - 🎯 ترفع كود لـ ESP32 وتشوف الـ LED كيشعل.
 - ▶️ [`01-embedded-esp32/01-blink`](01-embedded-esp32/01-blink/)
+- 🎮 **Quest:** [`01-embedded-esp32/01-blink/LEARN.md`](01-embedded-esp32/01-blink/LEARN.md)
 - ✅ الـ LED كيرمش + `LED ON` / `LED OFF` فـ monitor.
 - 🏆 **SOS** بالـ Morse (`··· −−− ···`).
 
 ### L2 📏 Multimeter — "نشوفو الكهرباء"
 - 🎯 تقيس V و R و I، وتتأكد من `V = I × R` بأرقام ديالك.
 - ▶️ [`00-foundations/electronics/01-multimeter`](00-foundations/electronics/01-multimeter/)
+- 🎮 **Quest:** [`00-foundations/electronics/01-multimeter/LEARN.md`](00-foundations/electronics/01-multimeter/LEARN.md)
 - ✅ الجدول ديال 5 تجارب عامر.
 - 🏆 قيس GPIO2 ملي LED ديال L1 شاعل: شحال بالضبط؟ (3.3V؟)
 
 ### L3 🌗 PWM — "نص ضو"
 - 🎯 تفهم كيفاش ESP32 كيدير "نص جهد" بـ ON/OFF سريع.
 - ▶️ [`01-embedded-esp32/04-pwm-fade`](01-embedded-esp32/04-pwm-fade/) — بلا wiring
+- 🎮 **Quest:** [`01-embedded-esp32/04-pwm-fade/LEARN.md`](01-embedded-esp32/04-pwm-fade/LEARN.md)
 - ✅ كتبدل بين 3 modes بـ `m` وكتعرف علاش mode 2 أحلى.
 - 🏆 قيس duty `25` بالـ Multimeter. واش = 3.3 × 0.25؟
 
 ### L4 🚨 Interrupts — "الإنذار"
 - 🎯 ESP32 كيتنبه ghir ملي كاين حركة (interrupt)، بلا ما يبقى يسول.
 - ▶️ [`01-embedded-esp32/03-pir-alarm`](01-embedded-esp32/03-pir-alarm/)
+- 🎮 **Quest:** [`01-embedded-esp32/03-pir-alarm/LEARN.md`](01-embedded-esp32/03-pir-alarm/LEARN.md)
 - ✅ دوز يدك → Buzzer كيصفر + `MOTION #n`.
 - 🏆 زر **ARM / DISARM**.
 
 ### L5 🌡️ Sensor + Screen — "الجهاز كيهضر"
 - 🎯 I2C، حساس حقيقي، شاشة، وأول **dataset** ديالك.
 - ▶️ [`01-embedded-esp32/02-dht11-oled`](01-embedded-esp32/02-dht11-oled/)
+- 🎮 **Quest:** [`01-embedded-esp32/02-dht11-oled/LEARN.md`](01-embedded-esp32/02-dht11-oled/LEARN.md)
 - ✅ الحرارة فـ OLED + CSV ديال 60 دقيقة فـ `data/raw/`.
 - 🏆 Logic Analyzer: شوف address `0x3C` فـ PulseView.
 
 ### L6 🔥 Soldering — "يديك ولاو أدوات"
 - 🎯 لحمة نقية، ولحام headers على module.
 - ▶️ [`00-foundations/electronics/02-soldering`](00-foundations/electronics/02-soldering/)
+- 🎮 **Quest:** [`00-foundations/electronics/02-soldering/LEARN.md`](00-foundations/electronics/02-soldering/LEARN.md)
 - ✅ 10 نقاط لامعين + continuity ✅ فكلهم.
 - 🏆 صاوب **voltage divider** (1kΩ + 2kΩ) على perfboard، غادي تحتاجو فـ L7.
 
 ### L7 🦇 Ultrasound — "نقيسو بالصوت"
 - 🎯 تقيس الوقت بالـ microseconds، وتحمي GPIO من 5V.
 - ▶️ [`01-embedded-esp32/05-hcsr04-distance`](01-embedded-esp32/05-hcsr04-distance/)
+- 🎮 **Quest:** [`01-embedded-esp32/05-hcsr04-distance/LEARN.md`](01-embedded-esp32/05-hcsr04-distance/LEARN.md)
 - ✅ 4 قياسات (10 / 30 / 50 / 100 cm) مع الخطأ %.
 - 🏆 **Parking sensor:** Buzzer كيصفر أسرع كل ما قربتي.
 
 ### L8 📈 First Data — "الأرقام كيولو أجوبة"
 - 🎯 ملخص، gaps، outliers، ورسم، من CSV ديال L5.
 - ▶️ [`08-data-science/01-first-dataset`](08-data-science/01-first-dataset/) — جرب `--demo` الأول
+- 🎮 **Quest:** [`08-data-science/01-first-dataset/LEARN.md`](08-data-science/01-first-dataset/LEARN.md)
 - ✅ PNG ديال الحرارة ديالك + عدد الـ outliers.
 - 🏆 نفخ على DHT11 وسط التسجيل. واش السكريبت شدّك؟
 
 ### L9 📱 Lab Online — "المختبر فالجيب"
 - 🎯 ESP32 → MQTT → Database → **Dashboard فالهاتف** + Grafana.
 - ▶️ [`platform/`](platform/) → "Quick start — Phase 1"
+- 🎮 **Quest:** [`platform/LEARN.md`](platform/LEARN.md)
 - ✅ كتشوف الحرارة ديال الدار فالهاتف (`http://<PC-IP>:8000`).
 - 🏆 Grafana → "Lab Overview": شحال من حركة فالساعة دازت فالدار؟
 
@@ -134,7 +145,7 @@
 | الطريق | أول مهمة | فين |
 |---|---|---|
 | ☁️ **Cloud** | المختبر على Oracle VPS عبر WireGuard | [`platform/`](platform/) → Phase 2 |
-| 📡 **Wireless** | جوج ESP32 كيهضرو بـ NRF24 → Grafana | [`02-wireless-rf/01-nrf24-link`](02-wireless-rf/01-nrf24-link/) |
+| 📡 **Wireless** | 🎮 Quest: جوج ESP32 كيهضرو بـ NRF24 → Grafana | [`LEARN.md`](02-wireless-rf/01-nrf24-link/LEARN.md) |
 | 🤖 **AI** | Ollama كيلخص البيانات ديال الحساسات | [`04-ai-hybrid/`](04-ai-hybrid/) |
 | 🔐 **Security** | Wireshark على MQTT: شنو كيبان بلا TLS؟ | [`05-cybersecurity/`](05-cybersecurity/) |
 | 🦾 **Robotics** | Servo pan-tilt كيتبع الحركة | [`06-robotics/`](06-robotics/) |
