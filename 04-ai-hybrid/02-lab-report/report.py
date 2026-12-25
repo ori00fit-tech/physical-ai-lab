@@ -41,6 +41,7 @@ METRICS = {
     "temp_c":           ("الحرارة", "°C", "both"),
     "humidity":         ("الرطوبة", "%", "both"),
 }
+MIN_POINTS = 30                        # أقل من هادا فـ الـ window = ما نحكموش
 EPISODE_GAP = timedelta(minutes=5)     # جوج نقط بعاد بأكثر من هادا = جوج episodes
 OVERLAP_SLACK = timedelta(minutes=2)
 SEVERITY_ICON = {"crit": "🔴", "warn": "🟡", "info": "🔵"}
@@ -134,11 +135,19 @@ def span(eps: list[Episode]) -> tuple[datetime, datetime]:
     return min(e.start for e in eps), max(e.end for e in eps)
 
 
-def explain(episodes: list[Episode], devices: list[dict]) -> list[Insight]:
-    """قواعد بسيطة كتحول الوقائع لشرح. كل episode كيتشرح مرة وحدة."""
+def explain(episodes: list[Episode], devices: list[dict],
+            coverage: dict[tuple[str, str], int] | None = None) -> list[Insight]:
+    """قواعد بسيطة كتحول الوقائع لشرح. كل episode كيتشرح مرة وحدة.
+
+    coverage = {(device, metric): عدد النقط فـ الـ window}. كنستعملوه باش ما نقولوش
+    "CC1101 ما تأثرش" إلا كانت عندنا بيانات CC1101 كافية فـ نفس الوقت.
+    """
     used: set[int] = set()
     out: list[Insight] = []
-    known = {d["device"] for d in devices}
+    cov = coverage or {}
+
+    def enough(metric: str) -> bool:
+        return any(n >= MIN_POINTS for (_, m), n in cov.items() if m == metric)
 
     def of(metric: str) -> list[Episode]:
         return [e for e in episodes if e.metric == metric]
@@ -155,7 +164,7 @@ def explain(episodes: list[Episode], devices: list[dict]) -> list[Insight]:
         if wifi and not cc:
             cc_note = (" CC1101 (433 MHz) ما تأثرش → المصدر غالباً فـ 2.4 GHz"
                        " (micro-ondes، Wi-Fi، Bluetooth)."
-                       if any("cc" in d for d in known) or of("cc_rssi_dbm") else "")
+                       if enough("cc_loss_pct") or enough("cc_rssi_dbm") else "")
             w = min(wifi, key=lambda x: x.peak)
             out.append(Insight(sev, "rf24-interference", "تشويش فـ 2.4 GHz",
                                f"NRF24 loss طلع حتى {e.peak:.0f}% و Wi-Fi طاح لـ {w.peak:.0f} dBm"
@@ -235,13 +244,19 @@ def explain(episodes: list[Episode], devices: list[dict]) -> list[Insight]:
                                f"آخر رسالة قبل {ago(age)}. شوف التغذية ولا الـ Wi-Fi.",
                                d["device"]))
 
+    # نقطة وحدة غريبة = ممكن صدفة → ما نتهموش والو
+    for i in out:
+        if i.episodes and sum(e.n for e in i.episodes) < 2:
+            i.severity = "info"
+            i.detail += " ⚠️ نقطة وحدة ghir → ممكن صدفة، تسنا واش تعاود."
     out.sort(key=lambda i: (-SEVERITY_RANK[i.severity], i.start or datetime.max.replace(tzinfo=timezone.utc)))
     return out
 
 
 # ---------------------------------------------------------------- render
 def render(insights: list[Insight], episodes: list[Episode], devices: list[dict],
-           minutes: int, now: datetime, ai_summary: str | None = None, ai_model: str = "") -> str:
+           minutes: int, now: datetime, ai_summary: str | None = None, ai_model: str = "",
+           thin: list[tuple[str, str, int]] | None = None) -> str:
     worst = max((SEVERITY_RANK[i.severity] for i in insights), default=-1)
     status = {-1: "🟢 كلشي مزيان", 0: "🔵 ملاحظات صغار", 1: "🟡 كاين شي حاجة تشوفها",
               2: "🔴 خاصك تدخل"}[worst]
@@ -258,6 +273,11 @@ def render(insights: list[Insight], episodes: list[Episode], devices: list[dict]
         when = f" · {fmt_t(i.start)}–{fmt_t(i.end)}" if i.start else ""
         dev = f" · `{i.device}`" if i.device else ""
         lines += [f"- {SEVERITY_ICON[i.severity]} **{i.title}**{dev}{when}  ", f"  {i.detail}"]
+    lines += ["", "## ⚖️ حدود التحليل", "",
+              "- هادو **فرضيات** من الأرقام (z-score + قواعد)، ماشي حقائق. تأكد بعينيك قبل ما تبدل شي حاجة.",
+              f"- قياس فيه أقل من {MIN_POINTS} نقطة فـ الـ window = ما كنحكموش عليه."]
+    for dev, metric, n in thin or []:
+        lines.append(f"- 🔘 `{dev}` · {METRICS.get(metric, (metric,))[0]}: {n} نقطة ghir → بيانات قليلة")
     lines += ["", "## 📟 الأجهزة", "", "| الجهاز | الحالة | آخر رسالة |", "|---|---|---|"]
     for d in devices:
         lines.append(f"| `{d['device']}` | {'🟢 online' if d.get('online') else '🔴 offline'} "
@@ -285,9 +305,11 @@ class Api:
             return json.load(r)
 
 
-def collect(api, minutes: int, z: float) -> tuple[list[dict], list[Episode]]:
+def collect(api, minutes: int, z: float):
+    """→ (devices, episodes, coverage). Metric بـ < MIN_POINTS نقطة ما كيعطي حتى episode."""
     devices = api.get("/api/devices")
     episodes: list[Episode] = []
+    coverage: dict[tuple[str, str], int] = {}
     for d in devices:
         try:
             latest = api.get(f"/api/devices/{d['device']}/latest")["metrics"]
@@ -300,8 +322,11 @@ def collect(api, minutes: int, z: float) -> tuple[list[dict], list[Episode]]:
                 continue
             res = api.get("/api/anomalies", device=d["device"], metric=metric,
                           minutes=max(10, minutes), z=z)
-            episodes += to_episodes(d["device"], metric, res.get("anomalies", []))
-    return devices, episodes
+            n = int(res.get("n") or 0)
+            coverage[(d["device"], metric)] = n
+            if n >= MIN_POINTS:
+                episodes += to_episodes(d["device"], metric, res.get("anomalies", []))
+    return devices, episodes, coverage
 
 
 def post_json(url: str, payload: dict, headers: dict | None = None, timeout: float = 30) -> dict:
@@ -316,7 +341,8 @@ def ai_summary(ollama: str, model: str, report_md: str) -> str | None:
     prompt = ("نتا مساعد ديال مختبر إلكترونيات فالدار. هادو الوقائع ديال اليوم:\n\n"
               f"{report_md}\n\n"
               "لخصهم فـ 3 جمل قصار بالدارجة المغربية: شنو أهم حاجة وقعات، علاش (حسب الوقائع)،"
-              " وشنو نديرو. ما تزيد حتى رقم ولا واقعة ماشي مكتوبة فوق.")
+              " وشنو نديرو. ما تزيد حتى رقم ولا واقعة ماشي مكتوبة فوق."
+              " استعمل 'غالباً' و'ممكن'، ماشي 'أكيد': هادو فرضيات.")
     try:
         return post_json(f"{ollama.rstrip('/')}/api/generate",
                          {"model": model, "prompt": prompt, "stream": False},
@@ -375,7 +401,7 @@ def main(argv=None) -> int:
         print("❌ API_TOKEN خاوي. خودو من platform/server/.env", file=sys.stderr)
         return 2
     try:
-        devices, episodes = collect(Api(args.api, token), args.minutes, args.z)
+        devices, episodes, coverage = collect(Api(args.api, token), args.minutes, args.z)
     except urllib.error.HTTPError as e:
         print(f"❌ API: HTTP {e.code} (token غالط؟)", file=sys.stderr)
         return 1
@@ -383,13 +409,14 @@ def main(argv=None) -> int:
         print(f"❌ ما قدرتش نوصل لـ {args.api}: {e.reason}", file=sys.stderr)
         return 1
 
-    insights = explain(episodes, devices)
+    insights = explain(episodes, devices, coverage)
+    thin = sorted((d, m, n) for (d, m), n in coverage.items() if n < MIN_POINTS)
     now = datetime.now(timezone.utc)
-    md = render(insights, episodes, devices, args.minutes, now)
+    md = render(insights, episodes, devices, args.minutes, now, thin=thin)
     if args.ollama:
         summary = ai_summary(args.ollama, args.model, md)
         if summary:
-            md = render(insights, episodes, devices, args.minutes, now, summary, args.model)
+            md = render(insights, episodes, devices, args.minutes, now, summary, args.model, thin)
 
     print(md)
     if args.out != "-":

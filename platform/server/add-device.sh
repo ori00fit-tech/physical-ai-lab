@@ -7,6 +7,11 @@ DEV="${1:?usage: ./add-device.sh <device-id>  (مثلاً esp32-node-1)}"
 if ! [[ "$DEV" =~ ^[a-z0-9-]{3,32}$ ]]; then
   echo "❌ device-id: حروف صغار، أرقام، '-' (3–32)"; exit 1
 fi
+# "ingest" عندو read على lab/# كامل فـ الـ ACL → جهاز بهاد الاسم يقدر يقرا كلشي
+# (ويبدل password ديال الخدمة). ممنوع.
+if [ "$DEV" = "ingest" ]; then
+  echo "❌ 'ingest' محجوز للخدمة. ختار اسم آخر."; exit 1
+fi
 [ -f mosquitto/config/passwd ] || { echo "❌ دير ./init.sh الأول"; exit 1; }
 
 PASS=$(openssl rand -hex 12)

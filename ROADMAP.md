@@ -85,6 +85,20 @@
 | 7 | MQTT TLS + test ديال WireGuard على Oracle | `mosquitto_sub` بلا TLS = مرفوض · peer من الهاتف خدام | ⬜ |
 | 8 | Board inventory: كل ESP32 → id، الدور، الـ pins | جدول فـ `INVENTORY.md` | ⬜ أنت |
 
+> 🔧 **قبل أي حاجة جديدة:** [`docs/HARDWARE-VALIDATION.md`](docs/HARDWARE-VALIDATION.md) (8 اختبارات على الأجهزة الحقيقية).
+
+## 🧠 V0.8 — Wireless Intelligence Engine (`PLANNED`، ما كنبداوهاش قبل Hardware Validation)
+ما كاين حتى جهاز جديد. نفس البيانات (NRF24 + CC1101 + Wi-Fi) → محرك تحليل واحد كيقارن البيئة اللاسلكية عبر الزمن.
+
+| # | الميزة | شنو كتعطينا | كتبني على |
+|---|---|---|---|
+| 1 | Signal Anomaly Detection | أحداث بـ false alarms أقل (baseline حسب الساعة ديال النهار) | `/api/anomalies` + Lab Report |
+| 2 | RF Environment Mapping | خريطة RSSI ديال الدار (كل بيت = نقطة) | Quest Wi-Fi M4 + CC1101 |
+| 3 | Historical Signal Analysis | "هاد السيمانة vs اللي فاتت" | `telemetry_hourly` |
+| 4 | Automatic Experiment Comparison | جوج تجارب (مثلاً هوائي A vs B) → جدول الفرق | experiments + CSV |
+| 5 | AI-generated Lab Reports | تقرير أسبوعي + Ollama | `02-lab-report` |
+| 6 | Device Health Monitoring | uptime، reconnects، RSSI ديال كل ESP32 | `devices` + `rssi` |
+
 ---
 
 > المدة مقترحة. ما تدوزش للمرحلة الجاية حتى تكون النتيجة ديال هادي خدامة.

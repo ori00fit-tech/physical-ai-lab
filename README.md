@@ -216,3 +216,13 @@
 | Python 3 | Logger + تحليل | L0 |
 | PulseView (sigrok) | Logic Analyzer | L5 |
 | Docker | المنصة | L9 |
+
+---
+
+## 📜 License
+| شنو | الرخصة | الملف |
+|---|---|---|
+| الكود: firmware، Python، scripts، Docker، dashboards | **MIT** | [`LICENSE`](LICENSE) |
+| الدروس والوثائق: كل ملفات Markdown (`*.md`) والصور | **CC BY-SA 4.0** | [`docs/LICENSE`](docs/LICENSE) |
+
+CC BY-SA = تقدر تنقل وتبدل الدروس، بشرط تذكر المصدر وتشاركها بنفس الرخصة.

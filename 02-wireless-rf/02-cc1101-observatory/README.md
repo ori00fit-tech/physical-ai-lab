@@ -2,7 +2,7 @@
 
 > 🎮 **كتعلم؟** بدا بـ [**LEARN.md**](LEARN.md): Quest ديال Sub-GHz (أمثلة محسوبة، تجارب "توقع ← قيس"، أسئلة، شارة 🏅).
 
-> **الحالة:** 🟡 IMPLEMENTED (CI). يولي ✅ TESTED ghir ملي يدوز على جوج ESP32 + جوج CC1101 حقيقيين ويتكتب فـ `journal/`.
+> **الحالة:** 🟡 IMPLEMENTED: **تـcompila ghir** (CI)، ما تجربش على hardware حقيقي. يولي ✅ TESTED ghir ملي يدوز على جوج ESP32 + جوج CC1101 حقيقيين ويتكتب فـ `journal/`.
 
 ## 🎯 الهدف
 جوج CC1101 ديالنا فـ **433 MHz**. beacon كيصيفط، و observer كيقيس جودة الرابط والضجيج:

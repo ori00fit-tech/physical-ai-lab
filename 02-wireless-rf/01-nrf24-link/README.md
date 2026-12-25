@@ -1,6 +1,6 @@
 # 01 — NRF24 link quality (ping ↔ pong)
 
-> **الحالة:** 🟡 IMPLEMENTED (كيتـcompila فـ CI). يولي ✅ TESTED ghir ملي يدوز على جوج ESP32 حقيقيين ويتكتب فـ `journal/`.
+> **الحالة:** 🟡 IMPLEMENTED: **تـcompila ghir** (CI)، ما تجربش على hardware حقيقي. يولي ✅ TESTED ghir ملي يدوز على جوج ESP32 حقيقيين ويتكتب فـ `journal/`.
 
 > 🎮 **جديد على الراديو؟** بدا بـ [**LEARN.md**](LEARN.md): Quest فيه 6 مهام، أمثلة محسوبة، تجارب "توقع ← قيس"، وشارات 🥉🥈🥇.
 

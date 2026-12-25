@@ -18,6 +18,7 @@ def ep(device, metric, start, end, peak, z):
                           3, peak, z)
 
 
+COV = {("cc-observer", "cc_rssi_dbm"): 700, ("cc-observer", "cc_loss_pct"): 700}
 ONLINE = [{"device": d, "online": True, "age_s": 5} for d in ("nrf-ping", "cc-observer", "wifi-obs")]
 
 
@@ -44,9 +45,23 @@ def test_good_direction_is_ignored():
 # ---------------------------------------------------------------- rules
 def test_nrf_with_wifi_drop_is_24ghz_interference():
     eps = [ep("nrf-ping", "nrf_loss_pct", 0, 4, 27, 9), ep("wifi-obs", "wifi_rssi_dbm", 1, 4, -67, -8)]
-    [i] = report.explain(eps, ONLINE)
+    [i] = report.explain(eps, ONLINE, COV)
     assert i.rule == "rf24-interference"
-    assert "433" in i.detail                      # CC1101 موجود وما تأثرش
+    assert "433" in i.detail                      # CC1101 عندو بيانات كافية وما تأثرش
+
+
+def test_no_cc_claim_without_enough_cc_data():
+    eps = [ep("nrf-ping", "nrf_loss_pct", 0, 4, 27, 9), ep("wifi-obs", "wifi_rssi_dbm", 1, 4, -67, -8)]
+    thin = {("cc-observer", "cc_rssi_dbm"): 5}
+    for cov in (None, thin):
+        [i] = report.explain(eps, ONLINE, cov)
+        assert "433" not in i.detail                  # ما نقولوش "ما تأثرش" بلا دليل
+
+
+def test_single_point_is_never_an_accusation():
+    one = report.Episode("nrf-ping", "nrf_loss_pct", T0, T0, 1, 90, 9)
+    [i] = report.explain([one], ONLINE)
+    assert i.severity == "info" and "صدفة" in i.detail
 
 
 def test_nrf_and_cc_together_is_location_problem():
@@ -101,6 +116,12 @@ def test_ago_words():
 def test_render_all_good():
     md = report.render([], [], ONLINE, 360, T0)
     assert "🟢 كلشي مزيان" in md and "ما كاين والو غريب" in md
+    assert "فرضيات" in md                           # ديما كنقولو حدود التحليل
+
+
+def test_render_lists_thin_metrics():
+    md = report.render([], [], ONLINE, 360, T0, thin=[("cc-observer", "cc_rssi_dbm", 12)])
+    assert "CC1101 signal: 12 نقطة ghir" in md
 
 
 def test_render_with_ai_keeps_facts():
@@ -135,16 +156,17 @@ class FakeApi:
             dev = path.split("/")[3]
             return {"metrics": {"nrf_loss_pct": {}} if dev == "nrf-ping" else {"cc_rssi_dbm": {}}}
         if params["metric"] == "nrf_loss_pct":
-            return {"anomalies": pts([0, 1], 25, 9)}
-        return {"anomalies": []}
+            return {"n": 100, "anomalies": pts([0, 1], 25, 9)}
+        return {"n": 12, "anomalies": pts([5], -95, -6)}     # بيانات قليلة → يتلوح
 
 
 def test_collect_asks_only_for_metrics_the_device_has():
     api = FakeApi()
-    devices, eps = report.collect(api, 360, 3.0)
+    devices, eps, cov = report.collect(api, 360, 3.0)
     asked = [(p["device"], p["metric"]) for path, p in api.calls if path == "/api/anomalies"]
     assert asked == [("nrf-ping", "nrf_loss_pct"), ("cc-observer", "cc_rssi_dbm")]
     assert len(eps) == 1 and eps[0].peak == 25
+    assert cov == {("nrf-ping", "nrf_loss_pct"): 100, ("cc-observer", "cc_rssi_dbm"): 12}
 
 
 def test_ntfy_payload():
