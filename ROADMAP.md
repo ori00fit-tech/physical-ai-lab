@@ -64,9 +64,40 @@
 |---|---|---|---|
 | 1 | NRF24 link quality (ping ↔ pong) | تجارب 1–6 فـ [README](02-wireless-rf/01-nrf24-link/) + panels ديال Grafana عامرين | `IMPLEMENTED` (CI) · ⬜ أنت |
 | 2 | Logic Analyzer: SPI decode ديال NRF24 | screenshot ديال PulseView فـ experiment | ⬜ أنت |
-| 3 | CC1101 433 MHz: link + RSSI/noise floor بين modules ديالنا | `cc_rssi_dbm`، `cc_loss_pct` فـ Grafana | ⬜ |
-| 4 | Wi-Fi: RSSI ديال الـ router ديالنا + ازدحام الـ channels (أرقام مجمعة، بلا MAC/SSID ديال الناس) | `wifi_rssi_dbm`، `wifi_ap_count` | ⬜ |
-| 5 | AI Data Assistant + تنبيهات الهاتف (V0.5 #10) | ملخص + تنبيه على loss عالي | ⬜ من بعد #1 |
+| 3 | CC1101 433 MHz: link + RSSI/noise floor بين modules ديالنا | `cc_rssi_dbm`، `cc_loss_pct` فـ Grafana | `IMPLEMENTED` → [02-cc1101-observatory](02-wireless-rf/02-cc1101-observatory/) · ⬜ أنت |
+| 4 | Wi-Fi: RSSI ديال الـ router ديالنا + ازدحام الـ channels (أرقام مجمعة، بلا MAC/SSID ديال الناس) | `wifi_rssi_dbm`، `wifi_ap_count` | `IMPLEMENTED` → [03-wifi-observatory](02-wireless-rf/03-wifi-observatory/) · ⬜ أنت |
+| 5 | AI Data Assistant + تنبيهات الهاتف (V0.5 #10) | ملخص + تنبيه على loss عالي | `IMPLEMENTED` → [02-lab-report](04-ai-hybrid/02-lab-report/) (Docker: تنبيه وصل لـ ntfy) |
+| 6 | Grafana: dashboard "Wireless Observatory" | الـ 3 راديوهات فـ صفحة وحدة | `IMPLEMENTED` (Docker، بيانات مصنوعة) |
+
+> كلشي فـ V0.6 مكتوب ومجرب فـ CI/Docker. الباقي **عندك أنت**: flash → قياسات حقيقية → journal → `TESTED`.
+
+## 🎯 V0.7 — Wireless Intelligence (من بعد ما V0.6 يولي TESTED)
+البنية: [`docs/wireless-architecture.md`](docs/wireless-architecture.md). نفس القاعدة: 0 DH، نفس المنصة.
+
+| # | المهمة | معيار القبول | الحالة |
+|---|---|---|---|
+| 1 | أسبوع ديال بيانات حقيقية من الـ 3 observatories | 7 أيام فـ Grafana + 3 أحداث مكتوبين فـ journal | ⬜ أنت |
+| 2 | تقييم Lab Report: واش الشرح صاب؟ | جدول: الحدث الحقيقي ↔ شنو قال المساعد (≥ 5 حالات) | ⬜ من بعد #1 |
+| 3 | Range test NRF24 vs CC1101 (1/5/10/20 m + حيوط) | CSV + graph فـ experiment | ⬜ |
+| 4 | ESP32 Wi-Fi CSI: بحث → `csi_motion` | [04-esp32-sdr](02-wireless-rf/04-esp32-sdr/) مرحلة 0–2 | `PLANNED` |
+| 5 | Anomaly detection أحسن من z-score (seasonality يومية، Isolation Forest على CSV) | يلقى نفس الأحداث بـ false alarms أقل | ⬜ من بعد #1 |
+| 6 | RAG على الـ docs + journal (Ollama) | يجاوب "علاش طاح NRF24 نهار X؟" من journal | ⬜ |
+| 7 | MQTT TLS + test ديال WireGuard على Oracle | `mosquitto_sub` بلا TLS = مرفوض · peer من الهاتف خدام | ⬜ |
+| 8 | Board inventory: كل ESP32 → id، الدور، الـ pins | جدول فـ `INVENTORY.md` | ⬜ أنت |
+
+> 🔧 **قبل أي حاجة جديدة:** [`docs/HARDWARE-VALIDATION.md`](docs/HARDWARE-VALIDATION.md) (8 اختبارات على الأجهزة الحقيقية).
+
+## 🧠 V0.8 — Wireless Intelligence Engine (`PLANNED`، ما كنبداوهاش قبل Hardware Validation)
+ما كاين حتى جهاز جديد. نفس البيانات (NRF24 + CC1101 + Wi-Fi) → محرك تحليل واحد كيقارن البيئة اللاسلكية عبر الزمن.
+
+| # | الميزة | شنو كتعطينا | كتبني على |
+|---|---|---|---|
+| 1 | Signal Anomaly Detection | أحداث بـ false alarms أقل (baseline حسب الساعة ديال النهار) | `/api/anomalies` + Lab Report |
+| 2 | RF Environment Mapping | خريطة RSSI ديال الدار (كل بيت = نقطة) | Quest Wi-Fi M4 + CC1101 |
+| 3 | Historical Signal Analysis | "هاد السيمانة vs اللي فاتت" | `telemetry_hourly` |
+| 4 | Automatic Experiment Comparison | جوج تجارب (مثلاً هوائي A vs B) → جدول الفرق | experiments + CSV |
+| 5 | AI-generated Lab Reports | تقرير أسبوعي + Ollama | `02-lab-report` |
+| 6 | Device Health Monitoring | uptime، reconnects، RSSI ديال كل ESP32 | `devices` + `rssi` |
 
 ---
 
@@ -88,7 +119,8 @@
 ## الشهر 2 — Wireless & Networking
 - [ ] SPI / UART / I2C (فهم + Logic Analyzer)
 - [ ] NRF24: Link بين جوج ESP32 → `02-wireless-rf/01-nrf24-link` (`IMPLEMENTED`)
-- [ ] CC1101: Link Sub-GHz (فترددات مسموحة)
+- [ ] CC1101: Link Sub-GHz (فترددات مسموحة) → `02-wireless-rf/02-cc1101-observatory` (`IMPLEMENTED`)
+- [ ] Wi-Fi: ازدحام الـ channels → `02-wireless-rf/03-wifi-observatory` (`IMPLEMENTED`)
 - [ ] Packet loss + latency test (مدمج فـ `01-nrf24-link` → Grafana)
 - [ ] TCP/IP basics + MQTT
 - **🎯 النتيجة:** شبكة لاسلكية تجريبية

@@ -77,7 +77,43 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
 
+  # ---- profile "alerts" (اختياري): docker compose --profile alerts up -d
+  # ntfy = التنبيهات للهاتف، self-hosted (بلا حساب، بلا cloud ديال حد آخر).
+  # الهاتف: app "ntfy" → server http://<NTFY_BIND>:8090 → topic = NTFY_TOPIC (فـ .env)
+  ntfy:
+    image: binwiederhier/ntfy:v2.11.0
+    profiles: [alerts]
+    restart: unless-stopped
+    command: serve
+    ports:
+      - "${NTFY_BIND:-127.0.0.1}:8090:80"   # فالدار: LAN-IP · Oracle: 10.13.13.1 (WireGuard)
+
+  # كل 10 دقايق: anomalies → شرح بالدارجة → تنبيه للمشاكل الجديدة ghir
+  lab-report:
+    image: python:3.12-slim
+    profiles: [alerts]
+    restart: unless-stopped
+    depends_on: [api, ntfy]
+    environment:
+      API_TOKEN: ${API_TOKEN}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}           # خاوي = تقرير بلا تنبيه (دير ./init.sh)
+      OLLAMA_URL: ${OLLAMA_URL:-}          # اختياري: http://<PS4>:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+      LAB_REPORT_STATE: /data/alerted.json
+    volumes:
+      - ../../04-ai-hybrid/02-lab-report:/app:ro
+      - report-data:/data
+    command:
+      - sh
+      - -c
+      - >-
+        while true; do
+        python -u /app/report.py --api http://api:8000 --out /data/report.md
+        --ntfy-url http://ntfy --ntfy-topic "$$NTFY_TOPIC" > /dev/null;
+        sleep 600; done
+
 volumes:
   mosquitto-data:
   db-data:
   grafana-data:
+  report-data:

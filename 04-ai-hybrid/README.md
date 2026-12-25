@@ -5,7 +5,7 @@
 | # | Project | الحالة |
 |---|---|---|
 | 01 | Ollama: benchmark على PS4 و Oracle (tokens/s) | ⬜ |
-| 02 | AI يقرا بيانات الحساسات ويلخصها | ⬜ |
+| 02 | [🤖 Lab Report](02-lab-report/): anomalies → شرح بالدارجة + تنبيه للهاتف (+ Ollama اختياري) | 🟡 IMPLEMENTED |
 | 03 | RAG على توثيق المختبر (pgvector) | ⬜ |
 | 04 | AI Memory | ⬜ |
 | 05 | Multi-agent (LangGraph) | ⬜ |

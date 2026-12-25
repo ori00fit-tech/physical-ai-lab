@@ -89,6 +89,7 @@ jobs:
       - run: python -m pytest -q platform/server/api
       - run: pip install -r 08-data-science/01-first-dataset/requirements.txt
       - run: python -m pytest -q 08-data-science/01-first-dataset
+      - run: python -m pytest -q 04-ai-hybrid/02-lab-report
 
   server-lint:
     runs-on: ubuntu-latest
@@ -101,8 +102,9 @@ jobs:
         working-directory: platform/server
         run: |
           printf '%s\n' POSTGRES_PASSWORD=x GRAFANA_DB_PASSWORD=x GRAFANA_ADMIN_PASSWORD=x \
-            MQTT_INGEST_PASSWORD=x API_DB_PASSWORD=x API_TOKEN=x > .env
+            MQTT_INGEST_PASSWORD=x API_DB_PASSWORD=x API_TOKEN=x NTFY_TOPIC=x > .env
           docker compose config --quiet
+          docker compose --profile alerts config --quiet
       - name: Grafana dashboards = JSON صحيح
         run: for f in platform/server/grafana/dashboards/*.json; do python3 -m json.tool "$f" > /dev/null; done
       - name: Docker images build
