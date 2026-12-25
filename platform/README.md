@@ -32,6 +32,7 @@
 | `server/backup.sh` | `pg_dump` يومي + restore | `IMPLEMENTED` (Docker) |
 | `server/vps/setup-oracle.sh` | أول تجهيز ديال VPS | `IMPLEMENTED` (ما تجربش) |
 | `server/vps/wireguard.sh` | Phase 2: VPN + peers | `IMPLEMENTED` (ما تجربش على VPS) |
+| `server/mqtt_check.sh` | اختبار الأمان ديال MQTT (anonymous، password، ACL) | `IMPLEMENTED` (Docker) |
 
 > `IMPLEMENTED` = الكود خدام فـ CI/Docker. باش يولي `TESTED` خاص hardware حقيقي (شوف `docs/STATUS.md`).
 
@@ -151,6 +152,44 @@ ESP32 كيصيفط قراءة كل 10s → ~50k سطر فالنهار لكل ج�
 | القرص عامر | ≥ `DISK_WARN_PCT` (80%) → ⚠️ فـ `backup.log` |
 
 ⚠️ Backup فنفس الـ VPS ماشي backup: `scp` لـ Mac/PS4 مرة فالسيمانة.
+
+## 🔐 MQTT check (الأمان)
+```bash
+./mqtt_check.sh <device-id> <password>     # password = اللي عطاك add-device.sh
+```
+| الاختبار | المتوقع |
+|---|---|
+| الجهاز كيكتب فـ `lab/<id>/…` | ✅ |
+| anonymous · password غالط | ❌ مرفوض |
+| الكتابة فـ `lab/<جهاز-آخر>/…` · القراءة | ❌ تلوحات (ACL) |
+
+تجرب فـ Docker (v0.7.1): 5/5 ✅. كيستعمل topic `lab/<id>/diag` (ingest كيتجاهلو).
+
+## 🔁 من بعد انقطاع (reboot ديال الـ VPS، الضو طفا)
+| الخطوة | أوتوماتيكي؟ | تحقق |
+|---|---|---|
+| Docker كيشعل | ✅ `systemctl enable docker` (`setup-oracle.sh`) | `systemctl is-active docker` |
+| الخدمات كيرجعو | ✅ `restart: unless-stopped` (حتى profile `alerts`) | `docker compose --profile alerts ps` → كلهم `running` |
+| WireGuard | ✅ `wg-quick@wg0` enabled (`wireguard.sh`) | `sudo wg show` |
+| lab-report | ✅ إلا الـ API مازال ما واجدش → كيعاود من بعد 60 s | `docker compose logs --tail 5 lab-report` |
+| التنبيهات | ✅ ما كتتعاودش (state فـ volume `report-data`) | — |
+| الأجهزة | ✅ كيعاودو يتصلو بوحدهم (retry كل 5 s) | Grafana → Device health |
+
+**تجرب فـ Docker (v0.7.1):** restart ديال Docker daemon → 7/7 خدمات رجعو بلا `compose up`.
+⚠️ **صلحنا:** `add-device.sh` كان كيدير `docker compose kill -s SIGHUP` → Docker كيعلم mosquitto "manually stopped" → **ما كانش كيرجع من بعد reboot**. دابا: `docker compose exec mosquitto kill -HUP 1`.
+إلا زدتي أجهزة بنسخة قديمة ديال `add-device.sh`: دير مرة وحدة `docker compose restart mosquitto`.
+
+### Restore drill (جربو مرة فـ الشهر)
+```bash
+./backup.sh                                          # backup + verify
+./backup.sh --restore backups/lab-….sql.gz           # كيطلب "yes"
+docker compose exec db psql -U lab -d lab -c "select count(*) from telemetry"
+```
+تجرب فـ Docker (v0.7.1): 7253 صف → مسح → restore → 7253 · API ✅ · Grafana ✅ · ingest كيكتب ✅.
+Dashboards ديال Grafana = ملفات فـ Git (`grafana/dashboards/`) → ما محتاجينش backup ديالهم. اللي تبدل من الواجهة وما تصيفطش لـ Git كيضيع.
+
+### ntfy بلا إنترنت
+ntfy self-hosted → الهاتف كيوصلو مباشرة عبر LAN ولا WireGuard، بلا إنترنت. ⚠️ iPhone: الإشعارات فـ الخلفية كتحتاج غالباً relay ديال ntfy.sh (شوف docs ديال ntfy على iOS). Android: كيخدم مباشرة.
 
 ## Upgrade v0.4 → v0.5 (DB موجودة)
 ```bash

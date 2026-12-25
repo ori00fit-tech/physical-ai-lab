@@ -90,6 +90,10 @@ jobs:
       - run: pip install -r 08-data-science/01-first-dataset/requirements.txt
       - run: python -m pytest -q 08-data-science/01-first-dataset
       - run: python -m pytest -q 04-ai-hybrid/02-lab-report
+      - run: pip install pyyaml
+      - run: python -m pytest -q tools
+      - name: Device registry (GPIO conflicts)
+        run: python tools/registry_check.py --table
 
   server-lint:
     runs-on: ubuntu-latest

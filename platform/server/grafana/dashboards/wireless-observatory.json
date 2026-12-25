@@ -805,6 +805,382 @@
           "rawSql": "SELECT time AS \"time\", device AS metric, value\nFROM telemetry\nWHERE metric = 'wifi_overlap_aps' AND $__timeFilter(time)\nORDER BY 1"
         }
       ]
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "🩺 Device health (كل الأجهزة)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Devices: حالة، آخر رسالة، سبب آخر reboot",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lab-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 6
+      },
+      "description": "offline = ما صيفطش > 60 s. last_seen_s كبير = بيانات قديمة (stale). boot_reason: docs/HARDWARE-SAFETY.md",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lab-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT d.device,\n  CASE WHEN d.status = 'online' AND now() - d.last_seen < interval '60 seconds'\n       THEN 'online' ELSE 'offline' END AS state,\n  EXTRACT(EPOCH FROM now() - d.last_seen)::int AS last_seen_s,\n  max(t.value) FILTER (WHERE t.metric = 'boot_reason') AS boot_reason,\n  max(t.value) FILTER (WHERE t.metric = 'fw_version') AS fw_version,\n  max(t.value) FILTER (WHERE t.metric = 'uptime_s') AS uptime_s,\n  max(t.value) FILTER (WHERE t.metric = 'rssi') AS rssi,\n  max(t.value) FILTER (WHERE t.metric = 'wifi_disconnects') AS wifi_disconnects,\n  max(t.value) FILTER (WHERE t.metric = 'mqtt_connects') AS mqtt_connects,\n  max(t.value) FILTER (WHERE t.metric = 'min_free_heap') AS min_free_heap\nFROM devices d\nLEFT JOIN LATERAL (\n  SELECT DISTINCT ON (metric) metric, value FROM telemetry\n  WHERE device = d.device AND time > now() - interval '1 day'\n    AND metric IN ('uptime_s', 'min_free_heap', 'rssi', 'wifi_disconnects', 'mqtt_connects', 'boot_reason', 'fw_version')\n  ORDER BY metric, time DESC) t ON true\nGROUP BY d.device, d.status, d.last_seen\nORDER BY state DESC, d.device"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": []
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "state"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "online": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "🟢 online"
+                      },
+                      "offline": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "🔴 offline"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_seen_s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "displayName",
+                "value": "last seen"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#0aac23",
+                      "value": null
+                    },
+                    {
+                      "color": "#e8a33d",
+                      "value": 60
+                    },
+                    {
+                      "color": "#dc3c3d",
+                      "value": 1800
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "uptime_s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "displayName",
+                "value": "uptime"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "min_free_heap"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "displayName",
+                "value": "min heap"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rssi"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dBm"
+              },
+              {
+                "id": "displayName",
+                "value": "Wi-Fi rssi"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "boot_reason"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "power-on",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "3": {
+                        "text": "upload",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "4": {
+                        "text": "⚠️ PANIC",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "5": {
+                        "text": "interrupt WDT",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "6": {
+                        "text": "⚠️ WATCHDOG",
+                        "color": "red",
+                        "index": 4
+                      },
+                      "7": {
+                        "text": "other WDT",
+                        "color": "red",
+                        "index": 5
+                      },
+                      "9": {
+                        "text": "⚠️ BROWNOUT",
+                        "color": "red",
+                        "index": 6
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "last boot"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fw_version"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "displayName",
+                "value": "fw"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wifi_disconnects"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Wi-Fi drops"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mqtt_connects"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "MQTT connects"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Wi-Fi disconnects (من الـ boot)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lab-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lab-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time, device AS metric, value FROM telemetry\nWHERE metric = 'wifi_disconnects' AND $__timeFilter(time)\nORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Free heap (memory leak؟)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lab-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lab-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time, device AS metric, value FROM telemetry\nWHERE metric = 'min_free_heap' AND $__timeFilter(time)\nORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
     }
   ]
 }

@@ -1,0 +1,80 @@
+# config/devices.yaml — السجل ديال الأجهزة (Device Registry)
+#
+# boards  = الـ ESP32 الفيزيائيين (لصق رقم على كل واحد: #1، #2 …)
+# devices = الأدوار (firmware). نفس الـ board يقدر ياخد أدوار مختلفين (flash جديد).
+#
+# قواعد (كيتحقق منها: python tools/registry_check.py · و CI):
+#   - id = MQTT username: [a-z0-9-]{3,32}، ماشي "ingest"، ماشي "sim-*" (synthetic)
+#   - pins: نفس الـ GPIO ما يتعاودش فـ نفس الـ device · ماشي 6–11 (flash) · ماشي 12
+#           34–39 = input ghir · القيم = نفس اللي فـ shared/include/pins.h
+#   - status: PLANNED · IMPLEMENTED · TESTED · VERIFIED (docs/STATUS.md)
+#   - "آخر اتصال" ماشي هنا (كيتبدل): /api/devices ولا Grafana → Device health
+#
+# 🔍 = عمّرها ملي تشوف الـ board (INVENTORY.md → "ESP32: كيفاش تعرف الموديل")
+
+boards:
+  "#1": { model: "ELEGOO ESP-32 Super Starter Kit", module: "🔍", pins: "🔍 30/38", use: "Lab node (sensors)" }
+  "#2": { model: "ELEGOO ESP-32", module: "🔍", pins: "🔍 30/38", use: "RF A" }
+  "#3": { model: "ELEGOO ESP-32", module: "🔍", pins: "🔍 30/38", use: "RF B" }
+  "#4": { model: "ELEGOO ESP-32 Super Starter Kit", module: "🔍", pins: "🔍 30/38", use: "Control / Wi-Fi" }
+
+devices:
+  - id: esp32-node-1
+    board: "#1"
+    project: platform/firmware/lab-node
+    modules: [DHT11, PIR, OLED SSD1306]
+    pins: { DHT: 4, PIR: 27, I2C_SDA: 21, I2C_SCL: 22, LED_BUILTIN: 2 }
+    power: USB 5V
+    mqtt: true
+    fw_version: 701
+    status: IMPLEMENTED
+
+  - id: nrf-ping
+    board: "#2"
+    project: 02-wireless-rf/01-nrf24-link (env ping)
+    modules: [NRF24L01+PA+LNA]
+    pins: { NRF_CSN: 5, NRF_CE: 33, SPI_SCK: 18, SPI_MOSI: 23, SPI_MISO: 19 }
+    power: "NRF24 VCC ← Buck #2 (3.3V) + 10–100µF · GND مشترك"
+    mqtt: true
+    fw_version: 701
+    status: IMPLEMENTED
+
+  - id: nrf-pong
+    board: "#3"
+    project: 02-wireless-rf/01-nrf24-link (env pong)
+    modules: [NRF24L01+PA+LNA]
+    pins: { NRF_CSN: 5, NRF_CE: 33, SPI_SCK: 18, SPI_MOSI: 23, SPI_MISO: 19 }
+    power: "NRF24 VCC ← Buck #2 (3.3V) + 10–100µF · GND مشترك"
+    mqtt: false          # Serial ghir
+    fw_version: 701
+    status: IMPLEMENTED
+
+  - id: cc-beacon
+    board: "#3"
+    project: 02-wireless-rf/02-cc1101-observatory (env beacon)
+    modules: [CC1101 433 MHz]
+    pins: { CC_CSN: 15, CC_GDO0: 14, SPI_SCK: 18, SPI_MOSI: 23, SPI_MISO: 19 }
+    power: 3V3 ديال ESP32
+    mqtt: false
+    fw_version: 701
+    status: IMPLEMENTED
+
+  - id: cc-observer
+    board: "#2"
+    project: 02-wireless-rf/02-cc1101-observatory (env observer)
+    modules: [CC1101 433 MHz]
+    pins: { CC_CSN: 15, CC_GDO0: 14, SPI_SCK: 18, SPI_MOSI: 23, SPI_MISO: 19 }
+    power: 3V3 ديال ESP32
+    mqtt: true
+    fw_version: 701
+    status: IMPLEMENTED
+
+  - id: wifi-obs
+    board: "#4"
+    project: 02-wireless-rf/03-wifi-observatory
+    modules: []
+    pins: {}
+    power: USB 5V
+    mqtt: true
+    fw_version: 701
+    status: IMPLEMENTED

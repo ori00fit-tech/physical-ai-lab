@@ -3,6 +3,24 @@
 > V0.7 = **IMPLEMENTED** (CI + Docker). ما كتولي مكتملة عملياً حتى تدوز هاد الاختبارات على الأجهزة الحقيقية.
 > كل سطر ✅ = سطر فـ `journal/` + أرقام (CSV / screenshot). القواعد: [`STATUS.md`](STATUS.md).
 
+## 0️⃣ قبل الاختبار الأول
+1. اقرا [`HARDWARE-SAFETY.md`](HARDWARE-SAFETY.md) ودير الـ checklist ديال "قبل ما تشعل".
+2. عمّر `🔍` فـ [`config/devices.yaml`](../config/devices.yaml) (الموديل ديال كل ESP32) ودير `python tools/registry_check.py`.
+3. `./mqtt_check.sh <id> <password>` على المنصة (5/5 ✅).
+4. ⚠️ CC1101 CSN ولا **GPIO 15** (ماشي 5) من v0.7.1.
+
+## ⚡ الطريقة السريعة: `tools/hw_check.py`
+```bash
+export API_TOKEN=$(grep ^API_TOKEN platform/server/.env | cut -d= -f2)
+python tools/hw_check.py 1 --journal                          # من بعد ما تـflashi الـ 3
+python tools/hw_check.py 2 --minutes 10 --journal             # NRF24 على 1 m
+python tools/hw_check.py 3 --minutes 30 --journal             # من بعد الـ micro-ondes
+python tools/hw_check.py 4 --label "1 m" --journal            # CC1101 قريب
+python tools/hw_check.py 4 --label "ورا الحيط" --journal       # CC1101 ورا حيط
+python tools/hw_check.py 6 8 --journal                        # Wi-Fi + السيرفر (على Oracle)
+```
+الأداة كتحكم بنفس المعايير اللي فـ الجدول لتحت، وكتكتب النتيجة فـ `journal/hardware-tests/<اليوم>.md`. اختبارات 5 و 7 (Serial و PulseView) كيبقاو يدويين: زيد الـ screenshot.
+
 ## ✅ الـ Checklist
 | # | الجهاز | الاختبار | معيار النجاح | الدليل | الحالة |
 |---|---|---|---|---|---|

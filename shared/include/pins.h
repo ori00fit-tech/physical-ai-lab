@@ -20,8 +20,11 @@
 #define PIN_NRF_CSN       PIN_SPI_SS
 #define PIN_NRF_CE        33
 
-// ---- CC1101 (نفس SPI، جهاز آخر)
-#define PIN_CC_CSN        PIN_SPI_SS
+// ---- CC1101 (نفس SPI bus، ولكن CSN خاص بيه)
+// ⚠️ كل module على نفس الـ bus خاصو CSN مستقل. إلا تشاركو CSN → جوج كيجاوبو
+//    مع بعض على MISO وكيتخلطو البيانات. GPIO 15 = strapping pin ولكن مزيان كـ CS
+//    (كيبقى HIGH ملي الـ module ما مختارش، وهادا هو اللي بغينا فـ الـ boot).
+#define PIN_CC_CSN        15
 #define PIN_CC_GDO0       14   // "packet وصل"
 
 // ---- Sensors

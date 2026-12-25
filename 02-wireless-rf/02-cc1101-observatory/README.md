@@ -31,7 +31,7 @@
 | SCK | GPIO 18 | |
 | MOSI (SI) | GPIO 23 | |
 | MISO (SO / GDO1) | GPIO 19 | |
-| CSN | GPIO 5 | `PIN_CC_CSN` |
+| CSN | **GPIO 15** | `PIN_CC_CSN` (ماشي 5: CSN خاص بيه باش يقدر يعيش مع NRF24 فـ نفس الـ bus) |
 | GDO0 | GPIO 14 | `PIN_CC_GDO0`: "packet وصل / تصيفط" |
 | GDO2 | — | |
 
@@ -79,7 +79,7 @@ cd platform/server && ./add-device.sh cc-observer
 | 1 | جوج على المكتب (1m)، `p-30` | loss < 1%، RSSI عالي (~ −40) |
 | 2 | `s` على observer (beacon طافي) | noise floor ~ −100 dBm فـ كل المجال |
 | 3 | `s` و beacon شاعل | قمة (peak) فـ 433.92 |
-| 4 | بيت ثاني، `p0` | RSSI كيهبط، loss باقي صغير (433 كتدوز الحيوط) |
+| 4 | بيت ثاني، `p0` | RSSI كيهبط. loss غالباً باقي صغير، ولكن كيتعلق بالحيط والهوائي: سجل النتيجة كيما جات |
 | 5 | قارن مع NRF24 فـ نفس البلايص | واش 433 MHz كتدوز الحيوط أحسن من 2.4 GHz؟ |
 | 6 | Grafana → Wireless Observatory | panels ديال CC1101 عامرين |
 

@@ -11,8 +11,16 @@
 //   JsonDocument doc; doc["x"] = 1; lab.publish(doc);
 //
 // كل جهاز = هوية MQTT خاصة بيه: ./add-device.sh <id>  (ACL: lab/<id>/# ghir)
+//
+// Device health (v0.7.1): publish() كيزيد بوحدو هاد الـ metrics لكل رسالة
+// (إلا ما كانوش ديجا فـ doc). شوف docs/DATA-QUALITY.md للوحدات و boot_reason.
+//   uptime_s · free_heap · min_free_heap · rssi · wifi_disconnects · mqtt_connects
+//   boot_reason (esp_reset_reason: 1 power-on · 4 panic · 6 task WDT · 9 brownout …)
+//   fw_version  (MAJOR*10000 + MINOR*100 + PATCH → 0.7.1 = 701)
+// Watchdog: من أول loop()، إلا علق الـ loop > 5 s → reboot و boot_reason = 6.
 #pragma once
 #include <Arduino.h>
+#include <esp_system.h>
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
@@ -22,6 +30,10 @@
 #else
   #warning "secrets.h missing -> using secrets.h.example (CI build only)"
   #include "secrets.h.example"
+#endif
+
+#ifndef LAB_FW_VERSION
+  #define LAB_FW_VERSION 701   // 0.7.1
 #endif
 
 class LabLink {
@@ -37,17 +49,35 @@ class LabLink {
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);     // non-blocking
-    net_.setTimeout(3);                        // connect ما يحبسش الـ loop بزاف (ثواني)
+    // connect كامل (TCP + CONNACK) ≤ 4 s < watchdog (5 s)
+    net_.setConnectionTimeout(2000);           // ms
+    mqtt_.setSocketTimeout(2);                 // s (default 15 → كان يطيح الـ watchdog)
     mqtt_.setServer(MQTT_HOST, MQTT_PORT);
-    mqtt_.setBufferSize(768);
-    Serial.printf("# link: %s → %s:%d\n", id_, MQTT_HOST, MQTT_PORT);
+    mqtt_.setBufferSize(BUF);
+    bootReason_ = (int)esp_reset_reason();
+    Serial.printf("# link: %s → %s:%d · fw %d · boot_reason %d%s\n", id_, MQTT_HOST, MQTT_PORT,
+                  LAB_FW_VERSION, bootReason_,
+                  bootReason_ == ESP_RST_BROWNOUT ? " (BROWNOUT: التغذية ضعيفة!)" :
+                  bootReason_ == ESP_RST_TASK_WDT ? " (WATCHDOG: الـ loop علق)" :
+                  bootReason_ == ESP_RST_PANIC    ? " (PANIC: crash)" : "");
   }
 
   void loop() {
-    if (WiFi.status() == WL_CONNECTED && !mqtt_.connected() &&
-        millis() - lastTry_ >= RETRY_MS) {
+    if (!wdtOn_) {                 // من بعد setup(): الأخطاء ديال setup كيبقاو ظاهرين
+      enableLoopWDT();             // Arduino core كيغذيه بعد كل loop()
+      wdtOn_ = true;
+    }
+    bool up = WiFi.status() == WL_CONNECTED;
+    if (wifiWasUp_ && !up) {
+      wifiDisconnects_++;
+      Serial.println("# Wi-Fi lost");
+    }
+    wifiWasUp_ = up;
+    if (up && !mqtt_.connected() && millis() - lastTry_ >= RETRY_MS) {
       lastTry_ = millis();
+      feedLoopWDT();
       if (mqtt_.connect(id_, id_, password_, topicStatus_, 1, true, "offline")) {
+        mqttConnects_++;
         mqtt_.publish(topicStatus_, "online", true);
         Serial.println("# MQTT connected");
       }
@@ -57,17 +87,34 @@ class LabLink {
 
   bool connected() { return mqtt_.connected(); }
 
-  // كيرجع false إلا ما تصيفطش (offline ولا JSON كبير)
-  bool publish(const JsonDocument &doc) {
+  // كيرجع false إلا ما تصيفطش (offline ولا JSON كبير). كيزيد health metrics لـ doc.
+  bool publish(JsonDocument &doc) {
     if (!mqtt_.connected()) return false;
-    char buf[768];
+    addHealth(doc);
+    char buf[BUF];
     size_t n = serializeJson(doc, buf, sizeof(buf));
     if (n == 0 || n >= sizeof(buf)) return false;
     return mqtt_.publish(topicTelemetry_, buf);
   }
 
  private:
+  template <typename T>
+  static void put(JsonDocument &doc, const char *k, T v) {
+    if (doc[k].isNull()) doc[k] = v;
+  }
+  void addHealth(JsonDocument &doc) {
+    put(doc, "uptime_s", millis() / 1000);
+    put(doc, "free_heap", ESP.getFreeHeap());
+    put(doc, "min_free_heap", ESP.getMinFreeHeap());
+    put(doc, "rssi", WiFi.RSSI());
+    put(doc, "wifi_disconnects", wifiDisconnects_);
+    put(doc, "mqtt_connects", mqttConnects_);
+    put(doc, "boot_reason", bootReason_);
+    put(doc, "fw_version", LAB_FW_VERSION);
+  }
+
   static const unsigned long RETRY_MS = 5000;
+  static const size_t BUF = 1024;
   WiFiClient net_;
   PubSubClient mqtt_;
   const char *id_ = "";
@@ -75,4 +122,9 @@ class LabLink {
   char topicTelemetry_[64];
   char topicStatus_[64];
   unsigned long lastTry_ = 0;
+  bool wdtOn_ = false;
+  bool wifiWasUp_ = false;
+  uint32_t wifiDisconnects_ = 0;
+  uint32_t mqttConnects_ = 0;
+  int bootReason_ = 0;
 };
