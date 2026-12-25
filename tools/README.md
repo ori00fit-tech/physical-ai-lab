@@ -4,6 +4,7 @@
 |---|---|
 | `serial_logger.py` | ESP32 Serial → `data/raw/*.csv` |
 | `build_all.sh` | يـcompili كل مشاريع ESP32 (نفس اللي كيدير CI) |
+| `hw_check.py` | كيحكم على اختبارات [Hardware Validation](../docs/HARDWARE-VALIDATION.md) من البيانات الحقيقية + كيكتب فـ `journal/` |
 
 ## Setup
 ```bash
@@ -28,3 +29,19 @@ python tools/serial_logger.py --port /dev/ttyUSB0 --name dht11 --minutes 60
 ```bash
 ./tools/build_all.sh
 ```
+
+## hw_check
+```bash
+export API_TOKEN=$(grep ^API_TOKEN platform/server/.env | cut -d= -f2)
+python tools/hw_check.py 1                          # ESP32 × 3 online؟
+python tools/hw_check.py 4 --label "1 m"            # CC1101 SNR ≥ 20 dB؟
+python tools/hw_check.py all --journal              # كلشي → journal/<اليوم>.md
+```
+| النتيجة | المعنى |
+|---|---|
+| ✅ PASS | المعيار تحقق من البيانات |
+| ❌ FAIL | ما تحققش، وكيعطيك 💡 شنو تشوف |
+| 📝 MANUAL | الأرقام كاينين، ولكن خاصك تقارن بعينيك (router، PulseView) |
+| ⏳ NO DATA | ما كاينش بيانات كافية فـ `--minutes` |
+
+Python standard library ghir (بلا `pip install`).
