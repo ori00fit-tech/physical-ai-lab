@@ -79,7 +79,7 @@
 | 1 | أسبوع ديال بيانات حقيقية من الـ 3 observatories | 7 أيام فـ Grafana + 3 أحداث مكتوبين فـ journal | ⬜ أنت |
 | 2 | تقييم Lab Report: واش الشرح صاب؟ | جدول: الحدث الحقيقي ↔ شنو قال المساعد (≥ 5 حالات) | ⬜ من بعد #1 |
 | 3 | Range test NRF24 vs CC1101 (1/5/10/20 m + حيوط) | CSV + graph فـ experiment | ⬜ |
-| 4 | ESP32 Wi-Fi CSI: بحث → `csi_motion` | [04-esp32-sdr](02-wireless-rf/04-esp32-sdr/) مرحلة 0–2 | `PLANNED` |
+| 4 | ESP32 Wi-Fi CSI → `csi_motion` (فكرة) · الطيف ولا V0.7.2 | [04-esp32-sdr](02-wireless-rf/04-esp32-sdr/) | `PLANNED` |
 | 5 | Anomaly detection أحسن من z-score (seasonality يومية، Isolation Forest على CSV) | يلقى نفس الأحداث بـ false alarms أقل | ⬜ من بعد #1 |
 | 6 | RAG على الـ docs + journal (Ollama) | يجاوب "علاش طاح NRF24 نهار X؟" من journal | ⬜ |
 | 7 | MQTT TLS + test ديال WireGuard على Oracle | `mosquitto_sub` بلا TLS = مرفوض · peer من الهاتف خدام | ⬜ |
@@ -97,6 +97,15 @@
 | 5 | MQTT security test | `platform/server/mqtt_check.sh` | Docker ✅ 5/5 |
 | 6 | Backup / restore / reboot | restore drill + reboot drill · **صلحنا:** mosquitto ما كانش كيرجع من بعد reboot | Docker ✅ |
 | 7 | Hardware Validation 1–8 | `tools/hw_check.py --journal` → `journal/hardware-tests/` | ⬜ **أنت** |
+
+## 🔬 V0.7.2 — ESP32 Wi-Fi Spectrum Experiment (تجربة مستقلة، 0 DH)
+ESP-SDR (ESPARGOS، GPL) على ESP32 عندنا → طيف 2.4 GHz → CSV. **ما كتمسش** الـ firmware ولا المنصة.
+| المهمة | الحالة |
+|---|---|
+| تحقق من الـ repo + الترخيص + الحدود | ✅ [`04-esp32-sdr`](02-wireless-rf/04-esp32-sdr/) |
+| Host tool (MIT، من الـ protocol) + tests | `IMPLEMENTED` |
+| Flash + baseline + NRF24 ON/OFF + مقارنة مع Wi-Fi Observatory | ⬜ **أنت** (من بعد Hardware Validation ديال V0.7.1، ولا board فارغة) |
+| MQTT / Grafana | 🚫 ماشي قبل ما الالتقاط يتبت |
 
 ## 🧠 V0.8 — Wireless Intelligence Engine (`PLANNED`، ما كنبداوهاش قبل Hardware Validation)
 ما كاين حتى جهاز جديد. نفس البيانات (NRF24 + CC1101 + Wi-Fi) → محرك تحليل واحد كيقارن البيئة اللاسلكية عبر الزمن.

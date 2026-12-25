@@ -69,6 +69,6 @@
 | المعدة | لأي مشروع | بديل باللي عندك |
 |---|---|---|
 | Camera / ESP32-CAM | Computer Vision | — (من بعد) |
-| RTL-SDR | Spectrum analysis | CC1101 band scan (`s` فـ [02-cc1101-observatory](02-wireless-rf/02-cc1101-observatory/)) · Wi-Fi CSI ([04-esp32-sdr](02-wireless-rf/04-esp32-sdr/)) |
+| RTL-SDR | Spectrum analysis | CC1101 band scan (`s` فـ [02-cc1101-observatory](02-wireless-rf/02-cc1101-observatory/)) · طيف 2.4 GHz بـ ESP-SDR ([04-esp32-sdr](02-wireless-rf/04-esp32-sdr/)) |
 | NanoVNA | Antennas | Range test بـ NRF24 / CC1101 + RSSI |
 | INA219 | Energy monitoring | Multimeter فـ series (mA) + CSV يدوي |

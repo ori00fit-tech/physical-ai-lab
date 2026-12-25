@@ -1,31 +1,107 @@
-# 04 — 🔬 ESP32 "SDR" / Wi-Fi CSI — بحث قبل الكود
+# 04 — 🔬 ESP32 Wi-Fi Spectrum Experiment (ESP-SDR)
 
-> **الحالة:** ⬜ PLANNED. ما كاين حتى سطر كود. هاد الصفحة = شنو نتحققو منو قبل ما نبداو.
+> **الحالة:** ⬜ PLANNED (التجربة). الـ host tool `IMPLEMENTED`: 10 tests كيثبتو أن الـ parser والأداة كيخدمو مع **جهاز مزور** كيتبع الـ protocol المكتوب. **ما كيثبتوش** أن ESP32 ديالنا متوافق: هادشي كيتعرف ghir على board حقيقية.
+> **V0.7.2** · تجربة مستقلة: **ما كتمسش** الـ firmware ديال المختبر، ولا MQTT، ولا Grafana.
 
-## 🤔 علاش ماشي كود دابا؟
-الاقتراح كان "ESP32 SDR (ESPARGOS / esp-sdr)". المشكل: **ما تحققناش** من هاد المشاريع بعد. والقاعدة ديال المختبر: ما نكتبوش `IMPLEMENTED` على حاجة ما فهمناهاش.
+## 🤔 الجواب على السؤال القديم
+فـ V0.7 كتبنا هنا: "واش ESP32 يقدر يعطي I/Q خام؟ ❓". قرينا الـ repo [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) (commit `3ab3b65`، 2026-11-16):
 
-| الادعاء | واش صحيح؟ | كيفاش نتحققو |
+| الادعاء | النتيجة | المصدر |
 |---|---|---|
-| ESP32 يقدر يولي SDR (IQ samples خام) | ❓ الراديو ديال ESP32 مسدود، و Espressif ما كتعطيش IQ خام فـ API رسمي | نقراو الكود ديال المشروع: واش كيستعمل API رسمي ولا reverse-engineering؟ |
-| ESPARGOS = array ديال ESP32 لقياس اتجاه Wi-Fi | ❓ نقراو الـ paper/repo الرسمي | واش خاص board خاصة (PCB) ولا ESP32 عاديين كيكفيو؟ |
-| ESP32 كيعطي **CSI** (Channel State Information) | ✅ كاين فـ ESP-IDF (`esp_wifi_set_csi_*`) | أسهل طريق، بلا شراء |
+| ESP32 كيعطي I/Q خام | ✅ عبر **debug path ماشي موثق** فـ الراديو، ماشي API رسمي ديال Espressif | README · `docs/how-it-works.md` |
+| ESP32 الكلاسيكي (WROOM-32) مدعوم | ✅ UART ghir (GPIO1/3)، 16 / 40 / 80 MS/s | جدول "Supported chips" |
+| Receive-only | ✅ | README |
+| الترددات | ~1.85–2.5 GHz ghir (الـ PLL). **433 MHz: لا** → CC1101 باقي هو اللي كيشوف 433 | README · `rx-controls.md` |
+| تسجيل متواصل | ❌ على ESP32: **snapshots بفجوات** (≤ 16380 sample كل مرة). المتواصل ghir S3/C6/C61/S31 عبر USB | README |
+| الـ gain بـ dB | ❌ ماشي معاير → قيم **نسبية** | README |
+| الترخيص | GPL-3.0-or-later. **الطريقة** ماشي محمية، **الكود** محمي | README → License |
+| أجزاء AI-generated | ⚠️ هما بنفسهم كيقولو: فاهمين مزيان C61، الباقي port | README |
 
-## 🧭 الطريق الواقعي (0 DH): Wi-Fi CSI ديال الـ router ديالنا
-CSI = كيفاش كل sub-carrier ديال Wi-Fi تبدل فـ الطريق (amplitude + phase). إنسان كيتحرك فـ البيت كيبدلو → **"رادار" بلا camera**.
+**الخلاصة:** صحيح، وكيخدم بالـ ESP32 اللي عندنا. 0 DH. ولكن هو أداة **ملاحظة تقريبية** (snapshots، dB نسبي)، ماشي SDR ديال قياس.
 
-| المرحلة | المهمة | معيار القبول |
+## ⚖️ GPL: كيفاش درناها
+| الحاجة | الترخيص | علاش مزيان |
 |---|---|---|
-| 0 | نقراو docs ديال ESP-IDF CSI + جوج repos مفتوحين | ملخص فـ هاد الصفحة: شنو كيخدم مع Arduino core 3.x، شنو خاصو ESP-IDF |
-| 1 | ESP32 كيطبع CSI ديال **packets ديال الـ router ديالنا ghir** (filter بالـ BSSID ديالنا فـ الذاكرة) | 64 قيمة amplitude فـ Serial |
-| 2 | Metric وحدة: `csi_motion` (variance ديال amplitude فـ 1 s) | الخط كيطلع ملي نتحركو، ثابت ملي البيت خاوي |
-| 3 | → MQTT → Grafana (panel فـ Wireless Observatory) + قاعدة فـ Lab Report | تجربة: نخرج/ندخل 5 مرات، نقارنو |
+| firmware ديال ESP-SDR | GPL (ديالهم) | كنفلاشيوه **كيما هو** من الـ installer ديالهم. ما كنحطوش نسخة منو فـ هاد الـ repo |
+| [`espsdr_spectrum.py`](espsdr_spectrum.py) | MIT (ديالنا) | مكتوب من **الـ protocol المنشور** (`docs/protocol.md`، `docs/spectrum.md`) ghir، بلا ما ننقلو كود ديالهم. كيهضر معاه عبر serial بحال أي برنامج |
 
-## 🔒 الحدود (ما كتبدلش)
-- **Receive-only.** ما كنصيفطو والو خارج الـ Wi-Fi العادي ديال الجهاز.
-- CSI ghir من **الـ router ديالنا** (filter بالـ BSSID). Packets ديال الجيران كيتلوحو قبل ما يتخزنو.
-- ما كنخزنوش MAC، SSID، ولا محتوى packets. ghir أرقام مجمعة (variance).
-- Motion = معلومة حساسة (واش كاين شي حد فالدار) → كتبقى فـ المنصة ديالنا (LAN / WireGuard)، ماشي public.
+إلا شي نهار بدلنا الـ firmware ديالهم ووزعناه → خاص الكود المعدل يكون GPL.
 
-## 🛒 واش خاصنا نشريو؟
-لا. ESP32 عندنا. RTL-SDR باقي فـ "ناقصين" ([`INVENTORY.md`](../../INVENTORY.md)) — والبديل دابا: `s` (band scan) فـ [CC1101 observatory](../02-cc1101-observatory/).
+## 🔒 الحدود (= `SAFETY.md`)
+- **Receive-only.** الـ firmware ما كيرسلش.
+- كنخزنو **القدرة لكل تردد** ghir (متوسط + max على بزاف ديال FFTs). **ما كنخزنوش I/Q خام**، وما كنفكو (demodulate) حتى إشارة.
+- ما كاين لا SSID لا MAC لا محتوى: الطيف ما فيهش هاد الشي أصلاً.
+- 2.4 GHz ISM ghir.
+
+## ⚠️ قبل ما تبدا: 3 حوايج يقدرو يوقفوك
+| # | المشكل | التحقق | الحل |
+|---|---|---|---|
+| 1 | **السرعة: 2 Mbaud.** الـ firmware ديما كيبدا بـ 2000000. الـ boards ديالنا فيهم CP2102. حسب علمي CP2102 القديم كيوصل ~1 Mbaud، و **CP2102N** كيوصل 3 Mbaud. **الاسم بوحدو ما كيكفيش** | (أ) الرقم الكامل على الـ chip (مثلاً `CP2102N-A02-GQFN28` ولا `CP2102-GMR`). (ب) `lsusb -v -d 10c4:ea60 \| grep -i product`. (ج) **الحكم = تجربة:** `--info` × 5 مرات بلا خطأ، و sweep كامل بلا frames خايبين بزاف | 2 Mbaud خدام فعلياً → ✅. ما خدامش → **Plan B** لتحت |
+| 2 | **الضو.** الراديو كيجبد تيار بزاف ملي كيبدا → brownout و reboot | `boot_reason` / الـ LED كيتعاود | USB مزيان (ماشي hub ضعيف)، ماشي 3.3V ديال adapter |
+| 3 | **الـ board كتخرج من المختبر.** الفلاش كيمسح الـ firmware ديالنا | — | استعمل board ماشي فـ اختبار دابا. من بعد: `pio run -t upload` كيرجع كلشي |
+
+**Plan B (2 Mbaud ما خدامش):** نبنيو الـ firmware ديالهم من الكود بـ `CONFIG_ESP_SDR_UART_BAUD=1000000` (ESP-IDF، commit اللي فـ `firmware-targets.json`)، ونخدمو بـ `--baud 1000000`.
+- **اختياري:** default ديالهم (2 Mbaud) ما كيتبدلش. الـ build ديال 1 Mbaud = نسخة خاصة بينا، ما كتمشيش لـ repo.
+- **قابل للاختبار:** نفس الحكم ديال #1(ج) بـ `--baud 1000000`، ونكتبو فـ الـ journal أشمن سرعة خدمات.
+- استعمال شخصي بلا توزيع → GPL ما كيطلب والو. ما زال ما تبناش ولا تجرب.
+
+## 🧪 التجربة (board وحدة، ~1 ساعة)
+| الخطوة | شنو تدير | معيار القبول |
+|---|---|---|
+| 0 | اختار board (ماشي فـ اختبار). عمّر الموديل ديالها فـ `config/devices.yaml` | WROOM-32 / 32E / 32D مكتوب |
+| 1 | **Flash:** Chrome → [browser installer](https://espargos.net/espsdr/app/flash.html) → profile `esp32` | ما كاينش خطأ فـ الفلاش |
+| 2 | **Viewer:** [browser viewer](https://espargos.net/espsdr/app/) → connect | كتشوف طيف حول 2442 MHz |
+| 3 | **Linux:** `pip install pyserial` · `python espsdr_spectrum.py --port /dev/ttyUSB0 --info` | `INFO` كيرجع `…SDR … burst 16380`؛ `SPECINFO?` فيه profiles |
+| 4 | **Baseline:** `--gain <index> --label baseline --out base1.csv` (index من `LIMITS?`، وسط الـ range) × 3 مرات | الجدول ديال 13 channel كيطلع؛ الفرق بين 3 runs ≤ 3 dB على نفس channel |
+| 5 | **إشارة ديالنا: قبل → خلال → من بعد** (نفس `--gain`، نفس البلاصة) | peak قرب 2476 MHz كيبان فـ `nrf_on` **ghir**، وكيختفي فـ `nrf_before` و `nrf_after`. **هادا هو الاختبار الحقيقي** |
+
+**خطوة 5 بالتفصيل:**
+| | الإعداد | الأمر |
+|---|---|---|
+| ① تأكد من NRF24 | Serial ديال ping: `c76` → كيطبع `channel=76 (2476 MHz)` · `p0` → `PA=MIN` | — |
+| ② قبل | NRF24 مطفي | `--label nrf_before --note "ch76 PA=MIN antenna=<نوع> dist=0.5m" --out nrf_before.csv` |
+| ③ خلال | ping + pong شاعلين، الـ ping على **0.5 m** من الـ ESP-SDR | `--label nrf_on --note "…" --out nrf_on.csv` |
+| ④ من بعد | NRF24 مطفي من جديد | `--label nrf_after --note "…" --out nrf_after.csv` |
+| ⑤ إلا ما بان والو | `p1` (PA=LOW)، عاود ②–④. ما تطلعش لـ MAX بلا حاجة | سجل الـ PA فـ `--note` |
+
+الهوائي: كتب النوع (PCB ولا خارجي) والاتجاه فـ `--note`. NRF24 كيرسل packets قصار → قرا `power_db_max`، ماشي ghir المتوسط.
+| 6 | **مقارنة مع Wi-Fi Observatory** (board أخرى فيها `wifi-obs`، فـ نفس الوقت) | الـ channel اللي فيه بزاف ديال الشبكات (Grafana) = فيه قدرة أكثر فـ CSV؟ سجل: نعم / لا / جزئياً |
+| 7 | `journal/experiments/<اليوم>-espsdr.md` + الـ CSV | النتيجة مكتوبة، حتى إلا كانت "ما خدمش" |
+
+إلا نجحو 3 + 4 + 5 → الحالة ولات `TESTED` (= "hardware-tested" حسب [`docs/STATUS.md`](../../docs/STATUS.md))، مع **الأدلة**: الـ CSV + صفحة الـ journal. بلا أدلة → تبقى `PLANNED`.
+
+## 🧰 الأداة
+```bash
+pip install pyserial
+python espsdr_spectrum.py --port /dev/ttyUSB0 --info                    # واش كيجاوب؟ LIMITS / SPECINFO
+python espsdr_spectrum.py --port /dev/ttyUSB0 --gain <i> --out base.csv # sweep: 2422 / 2442 / 2462 MHz × 40 MS/s
+python espsdr_spectrum.py --port /dev/ttyUSB0 --switch-1m …             # bridge كيضيع bytes فـ 2 Mbaud
+python -m pytest -q 02-wireless-rf/04-esp32-sdr                         # tests بلا hardware
+```
+**الـ CSV** (كل سطر كامل بوحدو، باش المقارنة تكون قابلة للتكرار):
+| العمود | المعنى |
+|---|---|
+| `timestamp` | وقت اللقطة (ISO، مع المنطقة الزمنية) |
+| `label` | `baseline` / `nrf_before` / `nrf_on` / `nrf_after` … |
+| `freq_mhz` · `center_mhz` | تردد الـ bin · مركز اللقطة |
+| `power_db_mean` · `power_db_max` | قدرة **نسبية** (dB، ماشي dBm) |
+| `gain` | index ثابت ولا `AGC` |
+| `rate_hz` · `fft_bins` · `ffts` · `samples` | عدد العينات اللي دخلو فـ القياس (`samples = ffts × bins`) |
+| `gaps` | 1 = snapshots بفجوات (ESP32 ديما) |
+| `fw_version` | من `VERSION?` ديال الـ firmware |
+
+السطر الأول `# {meta}`: نفس المعلومات + `note` (الإعداد) + `INFO` + السرعة ديال UART.
+**الطباعة:** جدول قدرة لكل Wi-Fi channel (1–13). ⚠️ الـ channels كيتداخلو (5 MHz بيناتهم، 20 MHz عرض) → إشارة فـ ch 6 كتبان حتى فـ 4–8. قرا **peak** ديال التردد، ماشي "أحسن channel".
+
+| القرار | علاش |
+|---|---|
+| `--gain` ثابت فـ المقارنات | AGC كيبدل الـ gain بين snapshots → جوج قياسات ما يتقارنوش |
+| 10% من كل جنب ديال اللقطة كيتلوحو | الـ filter كيطيح فـ الأطراف → قيم غالطة |
+| المتوسط بـ linear، ماشي بـ dB | متوسط ديال dB كيصغر الإشارات المتقطعة (Wi-Fi bursts) |
+| CRC غالط → frame كيتلوح، ماشي crash | UART يقدر يضيع bytes |
+
+## 🚫 ماشي دابا
+- MQTT / Grafana / Lab Report: من بعد ما نتأكدو أن الالتقاط مستقر (خطوة 4) وأن الأرقام عندها معنى (خطوة 5–6).
+- ESP32-S3 (تسجيل متواصل): ترقية اختيارية، ماشي شراء دابا.
+- RTL-SDR: باقي فـ "ناقصين" ([`INVENTORY.md`](../../INVENTORY.md)).
+- Wi-Fi CSI (الفكرة القديمة ديال هاد الصفحة): باقية فكرة. 0 DH حتى هي، ولكن ماشي فـ V0.7.2.
