@@ -24,15 +24,8 @@
 #endif
 
 #ifdef ROLE_PING
-  #include <WiFi.h>
-  #include <PubSubClient.h>
-  #include <ArduinoJson.h>
-  #if __has_include("secrets.h")
-    #include "secrets.h"
-  #else
-    #warning "secrets.h missing -> using secrets.h.example (CI build only)"
-    #include "secrets.h.example"
-  #endif
+  #include <WiFi.h>        // LDF ما كيقراش shared/include → نذكروها هنا
+  #include "lab_link.h"   // Wi-Fi + MQTT مشترك (shared/include)
   // هويّة MQTT خاصة بهاد اللوحة (باش ما تطيحش lab-node اللي عندو نفس DEVICE_ID)
   // فـ secrets.h:  #define NRF_DEVICE_ID "nrf-ping"  و  #define NRF_MQTT_PASSWORD "..."
   #ifndef NRF_DEVICE_ID
@@ -158,30 +151,17 @@ void loop() {
 const unsigned long PING_EVERY_MS    = 100;
 const unsigned long REPLY_TIMEOUT_US = 20000;
 const uint16_t      WINDOW           = 100;    // packets فـ كل نافذة (~10s)
-const unsigned long MQTT_RETRY_MS    = 5000;
 
-WiFiClient net;
-PubSubClient mqtt(net);
-char topicTelemetry[64], topicStatus[64];
+LabLink lab;
 
 uint32_t seq = 0;
 uint16_t sent = 0, lost = 0, noAck = 0, received = 0;
 uint32_t rttSumUs = 0, rttMaxUs = 0, retriesSum = 0;
-unsigned long lastPing = 0, lastMqttTry = 0;
+unsigned long lastPing = 0;
 
 void resetStats() {
   sent = lost = noAck = received = 0;
   rttSumUs = rttMaxUs = retriesSum = 0;
-}
-
-void ensureMqtt() {
-  if (WiFi.status() != WL_CONNECTED || mqtt.connected()) return;
-  if (millis() - lastMqttTry < MQTT_RETRY_MS) return;
-  lastMqttTry = millis();
-  if (mqtt.connect(NRF_DEVICE_ID, NRF_DEVICE_ID, NRF_MQTT_PASSWORD, topicStatus, 1, true, "offline")) {
-    mqtt.publish(topicStatus, "online", true);
-    Serial.println("# MQTT connected");
-  }
 }
 
 // packet واحد: صيفط، تسنى الرجوع، سجل النتيجة
@@ -219,7 +199,7 @@ void report() {
   Serial.printf("%lu,%u,%u,%.1f,%.2f,%.2f,%.2f,%.1f\n", millis(), sent, lost, lossPct,
                 rttAvgMs, rttMaxMs, retries, noAckPct);
 
-  if (mqtt.connected()) {
+  {
     JsonDocument doc;
     doc["nrf_sent"]       = sent;
     doc["nrf_loss_pct"]   = lossPct;
@@ -232,9 +212,7 @@ void report() {
     doc["nrf_channel"]    = channel;
     doc["nrf_pa"]         = paLevel;
     doc["rssi"]           = WiFi.RSSI();
-    char buf[256];
-    serializeJson(doc, buf, sizeof(buf));
-    mqtt.publish(topicTelemetry, buf);
+    lab.publish(doc);   // offline → كيتجاهل، والـ CSV فـ Serial كافي
   }
 }
 
@@ -242,16 +220,10 @@ void setup() {
   Serial.begin(SERIAL_BAUD);
   Serial.setTimeout(50);   // readStringUntil ما يحبسش الـ loop
   delay(200);
-  snprintf(topicTelemetry, sizeof(topicTelemetry), "lab/%s/telemetry", NRF_DEVICE_ID);
-  snprintf(topicStatus,    sizeof(topicStatus),    "lab/%s/status",    NRF_DEVICE_ID);
 
   if (!radioSetup()) haltWithError("ERR: NRF24 ما جاوبش — شوف wiring / 3.3V / capacitor");
 
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);        // non-blocking
-  mqtt.setServer(MQTT_HOST, MQTT_PORT);
-  mqtt.setBufferSize(512);
+  lab.begin(NRF_DEVICE_ID, NRF_MQTT_PASSWORD);
 
   Serial.printf("# ping ready · channel=%u · PA=%s\n", channel, PA_NAMES[paLevel]);
   Serial.println("millis,sent,lost,loss_pct,rtt_avg_ms,rtt_max_ms,retries_avg,noack_pct");
@@ -259,8 +231,7 @@ void setup() {
 
 void loop() {
   handleSerial();
-  ensureMqtt();
-  mqtt.loop();
+  lab.loop();
 
   if (millis() - lastPing >= PING_EVERY_MS) {
     lastPing = millis();

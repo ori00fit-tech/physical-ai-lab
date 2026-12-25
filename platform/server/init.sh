@@ -19,6 +19,8 @@ API_DB_PASSWORD=$(rand)
 API_TOKEN=$(rand)
 MQTT_BIND=127.0.0.1
 API_BIND=127.0.0.1
+NTFY_BIND=127.0.0.1
+NTFY_TOPIC=lab-$(rand)
 EOF
   echo "✅ .env تصاوب (chmod 600, ما كيطلعش لـ Git)"
 fi
@@ -31,6 +33,9 @@ for var in API_DB_PASSWORD API_TOKEN; do
   fi
 done
 grep -q '^API_BIND=' .env || echo "API_BIND=127.0.0.1" >> .env
+# v0.7: تنبيهات الهاتف (profile alerts). الـ topic عشوائي = بحال password.
+grep -q '^NTFY_BIND=' .env || echo "NTFY_BIND=127.0.0.1" >> .env
+grep -q '^NTFY_TOPIC=' .env || echo "NTFY_TOPIC=lab-$(rand)" >> .env
 
 # shellcheck disable=SC1091
 . ./.env

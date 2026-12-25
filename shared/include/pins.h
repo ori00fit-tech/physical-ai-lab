@@ -20,6 +20,10 @@
 #define PIN_NRF_CSN       PIN_SPI_SS
 #define PIN_NRF_CE        33
 
+// ---- CC1101 (نفس SPI، جهاز آخر)
+#define PIN_CC_CSN        PIN_SPI_SS
+#define PIN_CC_GDO0       14   // "packet وصل"
+
 // ---- Sensors
 #define PIN_DHT           4
 #define PIN_PIR           27

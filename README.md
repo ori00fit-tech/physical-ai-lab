@@ -145,8 +145,8 @@
 | الطريق | أول مهمة | فين |
 |---|---|---|
 | ☁️ **Cloud** | المختبر على Oracle VPS عبر WireGuard | [`platform/`](platform/) → Phase 2 |
-| 📡 **Wireless** | 🎮 Quest: جوج ESP32 كيهضرو بـ NRF24 → Grafana | [`LEARN.md`](02-wireless-rf/01-nrf24-link/LEARN.md) |
-| 🤖 **AI** | Ollama كيلخص البيانات ديال الحساسات | [`04-ai-hybrid/`](04-ai-hybrid/) |
+| 📡 **Wireless** ⭐ | 🎮 Wireless Observatory: NRF24 → CC1101 433 MHz → Wi-Fi، كلشي فـ Grafana | [`02-wireless-rf/`](02-wireless-rf/) |
+| 🤖 **AI** | 🤖 Lab Report: كيشرح شنو وقع + تنبيه للهاتف (+ Ollama) | [`02-lab-report/`](04-ai-hybrid/02-lab-report/) |
 | 🔐 **Security** | Wireshark على MQTT: شنو كيبان بلا TLS؟ | [`05-cybersecurity/`](05-cybersecurity/) |
 | 🦾 **Robotics** | Servo pan-tilt كيتبع الحركة | [`06-robotics/`](06-robotics/) |
 | 🌐 **Networking** | VLAN للمختبر بعيد على شبكة الدار | [`07-networking/`](07-networking/) |
@@ -176,6 +176,7 @@
 - ⚡ GPIO = **3.3V max**. 5V؟ → voltage divider (L7).
 - ✅ كل push كيـcompili كلشي + tests. ❌ أحمر = صلح قبل ما تكمل.
 - 📡 RF و Security: ghir الأجهزة والشبكات ديالك ([`SAFETY.md`](SAFETY.md)).
+- 🔐 لقيتي ثغرة؟ [`SECURITY.md`](SECURITY.md) (تبليغ خاص، ماشي issue).
 
 ---
 

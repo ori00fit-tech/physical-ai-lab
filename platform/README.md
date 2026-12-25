@@ -27,7 +27,8 @@
 | `firmware/lab-node/` | Firmware واحد لكل ESP32 (+ env ديال WireGuard) | `IMPLEMENTED` (CI) |
 | `server/ingest/` | MQTT → PostgreSQL (ما كيطيحش بـ payload خايب) | `IMPLEMENTED` (tests + Docker) |
 | `server/api/` | FastAPI read-only + dashboard للهاتف (PWA) + anomalies | `IMPLEMENTED` (tests + Docker) |
-| `server/grafana/` | Datasource + dashboard "Lab Overview" (provisioned) | `IMPLEMENTED` (Docker) |
+| `server/grafana/` | Datasource + dashboards "Lab Overview" و "Wireless Observatory" (provisioned) | `IMPLEMENTED` (Docker) |
+| profile `alerts` | ntfy + [🤖 lab-report](../04-ai-hybrid/02-lab-report/) كل 10 د → تنبيه للهاتف | `IMPLEMENTED` (Docker) |
 | `server/backup.sh` | `pg_dump` يومي + restore | `IMPLEMENTED` (Docker) |
 | `server/vps/setup-oracle.sh` | أول تجهيز ديال VPS | `IMPLEMENTED` (ما تجربش) |
 | `server/vps/wireguard.sh` | Phase 2: VPN + peers | `IMPLEMENTED` (ما تجربش على VPS) |
