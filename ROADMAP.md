@@ -87,6 +87,17 @@
 
 > 🔧 **قبل أي حاجة جديدة:** [`docs/HARDWARE-VALIDATION.md`](docs/HARDWARE-VALIDATION.md) (8 اختبارات على الأجهزة الحقيقية).
 
+## 🧰 V0.7.1 — Lab Readiness (ماشي features جداد: نخليو المختبر قابل للاستعمال والنتائج موثوقة)
+| # | المهمة | النتيجة | الحالة |
+|---|---|---|---|
+| 1 | Hardware Safety + GPIO | [`HARDWARE-SAFETY.md`](docs/HARDWARE-SAFETY.md) · **CC1101 CSN: 5 → 15** (كان مشترك مع NRF24) | `IMPLEMENTED` |
+| 2 | Device health | `uptime_s` · `free_heap` · `min_free_heap` · `rssi` · `wifi_disconnects` · `mqtt_connects` · `boot_reason` · `fw_version` + watchdog (5 s) · panel فـ Grafana | `IMPLEMENTED` (CI + Grafana) |
+| 3 | Data quality + calibration | [`DATA-QUALITY.md`](docs/DATA-QUALITY.md) · [`CALIBRATION.md`](docs/CALIBRATION.md) · `sim-*` = synthetic | `IMPLEMENTED` |
+| 4 | Device registry | [`config/devices.yaml`](config/devices.yaml) + `tools/registry_check.py` (CI) | `IMPLEMENTED` |
+| 5 | MQTT security test | `platform/server/mqtt_check.sh` | Docker ✅ 5/5 |
+| 6 | Backup / restore / reboot | restore drill + reboot drill · **صلحنا:** mosquitto ما كانش كيرجع من بعد reboot | Docker ✅ |
+| 7 | Hardware Validation 1–8 | `tools/hw_check.py --journal` → `journal/hardware-tests/` | ⬜ **أنت** |
+
 ## 🧠 V0.8 — Wireless Intelligence Engine (`PLANNED`، ما كنبداوهاش قبل Hardware Validation)
 ما كاين حتى جهاز جديد. نفس البيانات (NRF24 + CC1101 + Wi-Fi) → محرك تحليل واحد كيقارن البيئة اللاسلكية عبر الزمن.
 

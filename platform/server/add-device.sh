@@ -20,8 +20,10 @@ docker run --rm -v "$PWD/mosquitto/config:/mosquitto/config" eclipse-mosquitto:2
          && chown mosquitto:mosquitto /mosquitto/config/passwd \
          && chmod 0700 /mosquitto/config/passwd"
 
-# Mosquitto كيعاود يقرا passwd بلا restart كامل
-docker compose kill -s SIGHUP mosquitto >/dev/null 2>&1 || true
+# Mosquitto كيعاود يقرا passwd بلا restart كامل.
+# ⚠️ ماشي "docker compose kill -s SIGHUP": Docker كيعلم الـ container "manually stopped"
+#    → من بعد reboot ديال الـ VPS، mosquitto ما كيرجعش (restart: unless-stopped). تجرب ف v0.7.1.
+docker compose exec -T mosquitto kill -HUP 1 >/dev/null 2>&1 || true
 
 cat <<EOF
 ✅ '$DEV' تزاد. حط هادشي فـ shared/include/secrets.h:

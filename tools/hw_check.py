@@ -6,7 +6,7 @@ Usage:
     python tools/hw_check.py 1                      # ESP32 × 3 online؟
     python tools/hw_check.py 2 --minutes 10         # NRF24 loss < 5%؟
     python tools/hw_check.py 4 --label "1 m"        # CC1101 SNR (عاود بـ --label "ورا الحيط")
-    python tools/hw_check.py all --journal          # كلشي + يكتب الدليل فـ journal/<اليوم>.md
+    python tools/hw_check.py all --journal          # كلشي + الدليل فـ journal/hardware-tests/<اليوم>.md
 
 الاختبارات (نفس الأرقام ديال docs/HARDWARE-VALIDATION.md):
     1 devices · 2 nrf · 3 interference · 4 cc1101 · 5 band-scan (يدوي)
@@ -251,6 +251,17 @@ CHECKS = {"1": check_devices, "2": check_nrf, "3": check_interference, "4": chec
           "5": check_scan, "6": check_wifi, "7": check_logic, "8": check_server}
 
 
+def mark_synthetic(results: list[Result], a) -> list[Result]:
+    """أجهزة sim-* = بيانات مصنوعة → ✅ PASS ماشي دليل (docs/DATA-QUALITY.md)."""
+    used = {"1": a.devices.split(","), "2": [a.nrf], "3": [a.nrf], "4": [a.cc], "6": [a.wifi]}
+    for r in results:
+        sims = [d.strip() for d in used.get(r.num, []) if d.strip().startswith("sim-")]
+        if sims and r.status == "PASS":
+            r.status = "MANUAL"
+            r.summary = f"🧪 synthetic ({', '.join(sims)}): ماشي دليل · {r.summary}"
+    return results
+
+
 # ---------------------------------------------------------------- output
 def render(results: list[Result], now: datetime) -> str:
     lines = [f"## 🔧 Hardware Validation — {now:%H:%M}", "",
@@ -285,8 +296,8 @@ def main(argv=None) -> int:
     ap.add_argument("--cc", default="cc-observer")
     ap.add_argument("--wifi", default="wifi-obs")
     ap.add_argument("--label", default="", help="مثلاً '1 m' ولا 'ورا الحيط' (اختبار 4)")
-    ap.add_argument("--journal", action="store_true", help="زيد النتيجة لـ journal/<اليوم>.md")
-    ap.add_argument("--journal-dir", type=Path, default=ROOT / "journal")
+    ap.add_argument("--journal", action="store_true", help="زيد النتيجة لـ journal/hardware-tests/<اليوم>.md")
+    ap.add_argument("--journal-dir", type=Path, default=ROOT / "journal" / "hardware-tests")
     a = ap.parse_args(argv)
 
     nums = list(CHECKS) if "all" in a.tests else a.tests
@@ -309,6 +320,7 @@ def main(argv=None) -> int:
         print(f"❌ ما قدرتش نوصل لـ {a.api}: {e.reason}", file=sys.stderr)
         return 2
 
+    results = mark_synthetic(results, a)
     now = datetime.now()
     md = render(results, now)
     print(md)

@@ -289,6 +289,9 @@ void bandScan() {
       delay(1);
     }
     int bars = constrain((best + 110) / 2, 0, 40);   // -110 dBm → 0 · -30 dBm → 40
+#ifdef ROLE_OBSERVER
+    feedLoopWDT();                                   // scan طويل نسبياً (~0.5 s)
+#endif
     Serial.printf("%7.2f MHz %5d dBm |", f, best);
     for (int i = 0; i < bars; i++) Serial.print('#');
     Serial.println();

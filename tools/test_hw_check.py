@@ -119,3 +119,10 @@ def test_main_rejects_unknown_test_and_missing_token(monkeypatch):
     assert hw_check.main(["9"]) == 2
     monkeypatch.delenv("API_TOKEN")
     assert hw_check.main(["1"]) == 2
+
+
+def test_synthetic_devices_never_pass():
+    rs = [hw_check.Result("2", "NRF24", "PASS", "loss 1%"), hw_check.Result("4", "CC", "PASS", "ok")]
+    out = hw_check.mark_synthetic(rs, args(nrf="sim-nrf-ping"))
+    assert out[0].status == "MANUAL" and "synthetic" in out[0].summary
+    assert out[1].status == "PASS"                      # cc-observer حقيقي

@@ -89,6 +89,7 @@ services:
       - "${NTFY_BIND:-127.0.0.1}:8090:80"   # فالدار: LAN-IP · Oracle: 10.13.13.1 (WireGuard)
 
   # كل 10 دقايق: anomalies → شرح بالدارجة → تنبيه للمشاكل الجديدة ghir
+  # API ما واجدش (مثلاً من بعد reboot) → كيعاود من بعد 60 s
   lab-report:
     image: python:3.12-slim
     profiles: [alerts]
@@ -108,9 +109,9 @@ services:
       - -c
       - >-
         while true; do
-        python -u /app/report.py --api http://api:8000 --out /data/report.md
+        if python -u /app/report.py --api http://api:8000 --out /data/report.md
         --ntfy-url http://ntfy --ntfy-topic "$$NTFY_TOPIC" > /dev/null;
-        sleep 600; done
+        then sleep 600; else sleep 60; fi; done
 
 volumes:
   mosquitto-data:

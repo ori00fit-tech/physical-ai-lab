@@ -4,6 +4,7 @@
 |---|---|
 | `serial_logger.py` | ESP32 Serial → `data/raw/*.csv` |
 | `build_all.sh` | يـcompili كل مشاريع ESP32 (نفس اللي كيدير CI) |
+| `registry_check.py` | كيتحقق من `config/devices.yaml`: ids، تعارض GPIO (CSN!)، pins ممنوعين، تطابق مع `pins.h` |
 | `hw_check.py` | كيحكم على اختبارات [Hardware Validation](../docs/HARDWARE-VALIDATION.md) من البيانات الحقيقية + كيكتب فـ `journal/` |
 
 ## Setup
@@ -35,7 +36,7 @@ python tools/serial_logger.py --port /dev/ttyUSB0 --name dht11 --minutes 60
 export API_TOKEN=$(grep ^API_TOKEN platform/server/.env | cut -d= -f2)
 python tools/hw_check.py 1                          # ESP32 × 3 online؟
 python tools/hw_check.py 4 --label "1 m"            # CC1101 SNR ≥ 20 dB؟
-python tools/hw_check.py all --journal              # كلشي → journal/<اليوم>.md
+python tools/hw_check.py all --journal              # كلشي → journal/hardware-tests/<اليوم>.md
 ```
 | النتيجة | المعنى |
 |---|---|
@@ -45,3 +46,9 @@ python tools/hw_check.py all --journal              # كلشي → journal/<ال
 | ⏳ NO DATA | ما كاينش بيانات كافية فـ `--minutes` |
 
 Python standard library ghir (بلا `pip install`).
+
+## registry_check
+```bash
+pip install pyyaml
+python tools/registry_check.py --table     # ✅ ولا لائحة المشاكل (مثلاً "GPIO 5 مستعمل جوج مرات")
+```
