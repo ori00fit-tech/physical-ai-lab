@@ -10,7 +10,7 @@
 | 01 | [NRF24 link quality](01-nrf24-link/): loss، RTT، retries (2.4 GHz) | 🎮 [LEARN](01-nrf24-link/LEARN.md) | 🟡 IMPLEMENTED |
 | 02 | [CC1101 observatory](02-cc1101-observatory/): RSSI، noise floor، SNR، loss (433 MHz) | 🎮 [LEARN](02-cc1101-observatory/LEARN.md) | 🟡 IMPLEMENTED |
 | 03 | [Wi-Fi observatory](03-wifi-observatory/): ازدحام الـ channels + signal ديال الـ router ديالنا (أرقام مجمعة ghir) | 🎮 [LEARN](03-wifi-observatory/LEARN.md) | 🟡 IMPLEMENTED |
-| 04 | [ESP32 SDR / CSI](04-esp32-sdr/): بحث قبل الكود | — | ⬜ PLANNED |
+| 04 | [ESP32 Wi-Fi spectrum (ESP-SDR)](04-esp32-sdr/): طيف 2.4 GHz بـ ESP32 بلا SDR خارجي، receive-only → CSV | — | ⬜ PLANNED (tool جاهز) |
 | 05 | Range test (1m/5m/10m/20m) | مدمج فـ Quests 01/02 | ⬜ |
 | 06 | Protocol comparison NRF24 vs CC1101 | Boss ديال Quest 02 | ⬜ |
 | 07 | Wireless sensor network (3 nodes) | — | ⬜ |
