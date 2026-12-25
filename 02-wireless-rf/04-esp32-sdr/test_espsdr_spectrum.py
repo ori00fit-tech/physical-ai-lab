@@ -62,6 +62,8 @@ class FakeEspSdr:
                 bad = self.bad_every and s % self.bad_every == 0
                 self.out += make_frame(tone_codes(self.freq, self.tone), seq=s, bad_crc=bad)
             self.out += b"SPECEND 0 0 1 1 100 0 0 5 0 0 20 0\n"
+        elif line == "VERSION?":
+            self.out += b'VERSION {"git":"3ab3b65","built":"2026-11-16"}\n'
         elif line.startswith("GAIN"):
             self.out += b"OK\n"
         elif line.startswith("BAUD "):
@@ -121,7 +123,7 @@ def test_unknown_profile_explains_options():
 def test_sweep_finds_tone_on_right_channel():
     fake = FakeEspSdr(tone_mhz=2437.0)              # channel 6
     rows, meta = es.sweep(es.EspSdr(fake), (2422, 2442, 2462), RATE, BINS, 500)
-    peak_f = max(rows, key=lambda r: r[2])[0]
+    peak_f = max(rows, key=lambda r: r[3])[1]
     assert abs(peak_f - 2437) <= 1                   # الـ peak فـ التردد الصحيح
     chans = {c: x for c, _, x in es.per_channel(rows)}
     assert chans[6] > chans[1] and chans[6] > chans[11]   # channels كيتداخلو (±10 MHz)، البعاد لا
@@ -137,11 +139,17 @@ def test_bad_crc_frames_are_dropped_not_fatal():
 
 def test_no_raw_iq_in_csv(tmp_path):
     rows, meta = es.sweep(es.EspSdr(FakeEspSdr()), (2442,), RATE, BINS, 500)
+    meta.update(gain=20, label="nrf_on", fw_version="3ab3b65")
     p = tmp_path / "s.csv"
     es.write_csv(str(p), rows, meta)
-    lines = p.read_text().splitlines()
-    assert lines[1] == "freq_mhz,power_db_mean,power_db_max"
-    assert all(len(l.split(",")) == 3 for l in lines[2:])   # قدرة ghir، بلا I/Q
+    import csv as _csv
+    recs = list(_csv.DictReader(p.read_text().splitlines()[1:]))
+    assert list(recs[0]) == es.CSV_COLUMNS
+    r = recs[0]
+    assert (r["label"], r["gain"], r["fw_version"], r["center_mhz"]) == ("nrf_on", "20", "3ab3b65", "2442")
+    assert int(r["samples"]) == int(r["ffts"]) * BINS == 20 * BINS
+    assert r["timestamp"][:2] == "20" and r["gaps"] == "1"
+    assert not any("iq" in c.lower() for c in es.CSV_COLUMNS)   # قدرة ghir، بلا I/Q
 
 
 def test_switch_baud_and_gain():
@@ -153,3 +161,15 @@ def test_switch_baud_and_gain():
     assert fake.baudrate == 1_000_000
     assert fake.cmds[0] == "BAUD 1000000" and fake.cmds[1].startswith("SYNC")
     assert fake.cmds[-2:] == ["GAIN MANUAL 20", "GAIN HARDWARE"]
+
+
+def test_firmware_version_from_json_and_fallback():
+    assert es.firmware_version(es.EspSdr(FakeEspSdr())) == "3ab3b65"
+
+    class Old(FakeEspSdr):
+        def handle(self, line):
+            if line == "VERSION?":
+                self.out += b"ERR unknown\n"
+            else:
+                super().handle(line)
+    assert es.firmware_version(es.EspSdr(Old())) == "unknown"

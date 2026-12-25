@@ -230,7 +230,7 @@ def per_channel(rows, width_mhz: float = 20.0) -> list[tuple[int, float, float]]
     out = []
     for ch in range(1, 14):
         c = wifi_channel_center(ch)
-        sel = [(m, x) for f, m, x in rows if abs(f - c) <= width_mhz / 2]
+        sel = [(r[2], r[3]) for r in rows if abs(r[1] - c) <= width_mhz / 2]
         if not sel:
             continue
         mean = 10 * math.log10(sum(10 ** (m / 10) for m, _ in sel) / len(sel))
@@ -238,23 +238,49 @@ def per_channel(rows, width_mhz: float = 20.0) -> list[tuple[int, float, float]]
     return out
 
 
+CSV_COLUMNS = ["timestamp", "label", "freq_mhz", "center_mhz", "power_db_mean", "power_db_max",
+               "gain", "rate_hz", "fft_bins", "ffts", "samples", "gaps", "fw_version"]
+# row = (timestamp, freq, mean, max, center, ffts, gaps)  — باقي الأعمدة من meta (نفسهم لـ sweep كامل)
+
+
+def firmware_version(dev: EspSdr) -> str:
+    """VERSION? → {json}. ما كنعرفوش الـ keys بالضبط → كنقلبو على المعروفين، وإلا الـ JSON كامل."""
+    try:
+        reply = dev.cmd("VERSION?")
+    except (RuntimeError, TimeoutError):
+        return "unknown"
+    body = reply.split(" ", 1)[1] if " " in reply else reply
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return body[:80]
+    for k in ("version", "describe", "git", "revision", "commit"):
+        if isinstance(data, dict) and data.get(k):
+            return str(data[k])[:80]
+    return json.dumps(data, separators=(",", ":"))[:80]
+
+
 def write_csv(path: str, rows, meta: dict) -> None:
+    """سطر = قياس كامل قابل للتكرار: وقت، تردد، gain، عدد الـ samples، firmware، label."""
     with open(path, "w", newline="", encoding="utf-8") as f:
         f.write("# " + json.dumps(meta, ensure_ascii=False) + "\n")
         w = csv.writer(f)
-        w.writerow(["freq_mhz", "power_db_mean", "power_db_max"])
-        for fr, m, x in rows:
-            w.writerow([f"{fr:.3f}", f"{m:.2f}", f"{x:.2f}"])
+        w.writerow(CSV_COLUMNS)
+        for ts, fr, m, x, center, ffts, gaps in rows:
+            w.writerow([ts, meta.get("label", ""), f"{fr:.3f}", center, f"{m:.2f}", f"{x:.2f}",
+                        meta.get("gain", "AGC"), meta["rate_hz"], meta["bins"], ffts,
+                        ffts * meta["bins"], int(gaps), meta.get("fw_version", "unknown")])
 
 
 def sweep(dev: EspSdr, centers, rate_hz: int, bins: int, ms: int) -> tuple[list, dict]:
     profile = dev.pick_profile(rate_hz, bins)
     rows, meta = [], {"rate_hz": rate_hz, "bins": bins, "ms_per_center": ms, "centers": {}}
     for c in centers:
+        ts = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         acc = dev.spectrum(c, profile, ms)
-        meta["centers"][c] = {"frames": acc.frames, "ffts": acc.ffts, "gaps": acc.gaps}
-        rows += acc.rows()
-    rows.sort()
+        meta["centers"][c] = {"time": ts, "frames": acc.frames, "ffts": acc.ffts, "gaps": acc.gaps}
+        rows += [(ts, f, m, x, c, acc.ffts, acc.gaps) for f, m, x in acc.rows()]
+    rows.sort(key=lambda r: r[1])
     return rows, meta
 
 
@@ -272,6 +298,8 @@ def main(argv=None) -> int:
     ap.add_argument("--ms", type=int, default=2000, help="مدة كل لقطة")
     ap.add_argument("--centers", default=",".join(map(str, DEFAULT_CENTERS)))
     ap.add_argument("--out", default="")
+    ap.add_argument("--label", default="", help="مثلاً: baseline / nrf_on / nrf_off")
+    ap.add_argument("--note", default="", help="الإعداد: channel، PA، الهوائي، المسافة…")
     a = ap.parse_args(argv)
 
     import serial  # pyserial — ghir هنا، باش الـ tests ما يحتاجوهش
@@ -286,8 +314,11 @@ def main(argv=None) -> int:
                 print(f"{k}: {v}")
             return 0
         dev.set_gain(a.gain)
+        fw = firmware_version(dev)
+        info = dev.cmd("INFO")
         centers = [int(c) for c in a.centers.split(",")]
         rows, meta = sweep(dev, centers, a.rate * 1_000_000, a.bins, a.ms)
+        meta.update(fw_version=fw, info=info, baud=port.baudrate)
     except (TimeoutError, RuntimeError) as e:
         print(f"❌ {e}", file=sys.stderr)
         return 1
@@ -296,8 +327,9 @@ def main(argv=None) -> int:
             port.write(b"RELEASE\n")          # نرجعو الـ lease (وإلا كيرجع بوحدو من بعد 5 s)
         port.close()
 
-    meta["time"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    meta["time"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     meta["gain"] = "AGC" if a.gain is None else a.gain
+    meta["label"], meta["note"] = a.label, a.note
     print("| ch | MHz | mean dB | max dB |\n|---|---|---|---|")
     for ch, m, x in per_channel(rows):
         print(f"| {ch} | {wifi_channel_center(ch)} | {m} | {x} |")
